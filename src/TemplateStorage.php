@@ -25,7 +25,7 @@ final readonly class TemplateStorage
 
         return [
             'template' => $definition->key,
-            'data' => $definition->dataClass::from($this->read($owner, $definition->key) ?? [])
+            'data' => $definition->dataClass::from($definition->payload($owner, $this->read($owner, $definition->key) ?? []))
                 ->additional(['template' => $definition->key]),
         ];
     }
@@ -70,7 +70,8 @@ final readonly class TemplateStorage
         // Partial drafts may be stored, but a new publication must produce its registered DTO.
         if ($activeKey !== null && ($activating || array_key_exists($activeKey, $changed))) {
             $payload = $changed[$activeKey] ?? $this->read($owner, $activeKey) ?? [];
-            $available[$activeKey]->dataClass::validateAndCreate($payload);
+            $definition = $available[$activeKey];
+            $definition->dataClass::validateAndCreate($definition->payload($owner, $payload));
         }
 
         // Keep the caller's dirty attributes and identity intact if the transaction rolls back.

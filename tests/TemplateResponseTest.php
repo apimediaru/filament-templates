@@ -21,6 +21,7 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
 use Spatie\TypeScriptTransformer\TypeScriptTransformerConfig;
 use Workbench\App\Data\ArticleData;
 use Workbench\App\Data\GalleryData;
+use Workbench\App\Data\HeroData;
 use Workbench\App\Filament\ArticleResource\CreateArticle;
 use Workbench\App\Filament\ArticleResource\EditArticle;
 use Workbench\App\Models\Article;
@@ -38,6 +39,33 @@ final class TemplateResponseTest extends TestCase
         if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
             throw new RuntimeException('Template response tests require a dedicated database ending in _test.');
         }
+    }
+
+    #[Test]
+    public function a_definition_can_publish_and_validate_fields_resolved_from_the_owner(): void
+    {
+        $definition = new TemplateDefinition(
+            'external',
+            'External',
+            'star',
+            'info',
+            HeroData::class,
+            static fn (): array => [],
+            resolvePayload: static fn (Article $owner, array $stored): array => [
+                'headline' => $owner->title,
+                ...$stored,
+            ],
+        );
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry([$definition], ['external']));
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'External headline']), 'external');
+
+        $this->assertNull($storage->read($article, 'external'));
+        $this->getJson('/api/articles/'.$article->getKey())->assertOk()
+            ->assertJsonPath('data', ['headline' => 'External headline', 'template' => 'external']);
+
+        $this->expectException(ValidationException::class);
+        $storage->save($article, 'external', ['external' => ['headline' => null]]);
     }
 
     #[Test]

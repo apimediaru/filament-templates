@@ -2,6 +2,7 @@
 
 namespace ApiMedia\Templates;
 
+use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
@@ -17,6 +18,15 @@ final class TemplateEditor extends Group
 
     private const string STATE = 'templateEditor';
 
+    private string|Closure|null $defaultTemplate = null;
+
+    public function defaultTemplate(string|Closure|null $key): static
+    {
+        $this->defaultTemplate = $key;
+
+        return $this;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,7 +36,7 @@ final class TemplateEditor extends Group
             ->schema(fn (): array => $this->editorSchema())
             ->afterStateHydrated(function (): void {
                 $this->setBaseline([]);
-                $this->rawState(['active' => $this->originalKey()]);
+                $this->rawState(['active' => $this->initialKey()]);
                 $this->loadDraft($this->activeKey());
             })
             ->mutateDehydratedStateUsing(fn (array $state): array => $this->submission($state));
@@ -104,29 +114,40 @@ final class TemplateEditor extends Group
             $key = $template->key;
             $slot = self::slot($key);
 
-            $fields[] = Fieldset::make()
-                ->hiddenLabel()
-                ->contained(false)
-                ->columns(1)
-                ->key('template-'.$slot)
-                ->statePath('drafts.'.$slot)
-                ->schema(TemplateDraftSchema::make()
-                    ->components($template->schema())
-                    ->active(function () use ($key): bool {
-                        if ($this->activeKey() !== $key) {
-                            return false;
-                        }
+            if ($schema = $template->schema()) {
+                $fields[] = Fieldset::make()
+                    ->hiddenLabel()
+                    ->contained(false)
+                    ->columns(1)
+                    ->key('template-'.$slot)
+                    ->statePath('drafts.'.$slot)
+                    ->schema(TemplateDraftSchema::make()
+                        ->components($schema)
+                        ->active(function () use ($key): bool {
+                            if ($this->activeKey() !== $key) {
+                                return false;
+                            }
 
-                        // A Livewire update of the whole form can submit before the select hook or render.
-                        $this->loadDraft($key);
+                            // A Livewire update of the whole form can submit before the select hook or render.
+                            $this->loadDraft($key);
 
-                        return true;
-                    }))
-                ->hidden(fn (): bool => $this->activeKey() !== $key && ! isset($this->baseline()[$slot]))
-                ->disabled($key === $unavailable)
-                ->validatedWhenNotDehydrated(false)
-                // A disabled HTML fieldset excludes inactive inputs from native form validation.
-                ->extraAttributes(fn (): array => $this->activeKey() === $key ? [] : ['disabled' => true, 'style' => 'display: none']);
+                            return true;
+                        }))
+                    ->hidden(fn (): bool => $this->activeKey() !== $key && ! isset($this->baseline()[$slot]))
+                    ->disabled($key === $unavailable)
+                    ->validatedWhenNotDehydrated(false)
+                    // A disabled HTML fieldset excludes inactive inputs from native form validation.
+                    ->extraAttributes(fn (): array => $this->activeKey() === $key ? [] : ['disabled' => true, 'style' => 'display: none']);
+            }
+
+            if ($activeSchema = $template->activeSchema()) {
+                $fields[] = Group::make($activeSchema)
+                    ->key('active-template-'.$slot)
+                    ->columnSpanFull()
+                    ->dehydrated(false)
+                    ->validatedWhenNotDehydrated(false)
+                    ->visible(fn (): bool => $this->activeKey() === $key);
+            }
         }
 
         return $fields;
@@ -135,6 +156,17 @@ final class TemplateEditor extends Group
     private function activeKey(): mixed
     {
         return $this->getRawState()['active'] ?? null;
+    }
+
+    private function initialKey(): ?string
+    {
+        if ($this->getRecord()?->exists) {
+            return $this->originalKey();
+        }
+
+        $key = $this->evaluate($this->defaultTemplate);
+
+        return $key !== null && isset(app(TemplateRegistry::class)->forModel($this->getModel())[$key]) ? $key : null;
     }
 
     private function originalKey(): ?string

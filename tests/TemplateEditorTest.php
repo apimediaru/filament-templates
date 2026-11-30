@@ -3,6 +3,7 @@
 namespace ApiMedia\Templates\Tests;
 
 use ApiMedia\Templates\TemplateDefinition;
+use ApiMedia\Templates\TemplateEditor;
 use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplateStorage;
 use Filament\Actions\Testing\TestAction;
@@ -10,6 +11,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Text;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -48,6 +50,68 @@ final class TemplateEditorTest extends TestCase
         if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
             throw new RuntimeException('Template editor tests require a dedicated database ending in _test.');
         }
+    }
+
+    #[Test]
+    public function independently_saved_components_mount_only_for_the_active_template(): void
+    {
+        $templates = app(TemplateRegistry::class)->all();
+        $templates['simple'] = new TemplateDefinition(
+            'simple',
+            'Simple',
+            'star',
+            'info',
+            $templates['simple']->dataClass,
+            $templates['simple']->schema(...),
+            activeSchema: static fn (): array => [Text::make('Separate editor')],
+        );
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry(array_values($templates), ['simple', 'hero']));
+
+        Livewire::test(CreateArticle::class)
+            ->set('data.templateEditor.active', 'simple')
+            ->assertSee('Separate editor')
+            ->set('data.templateEditor.drafts.simple.body', $this->richText('Keep draft'))
+            ->set('data.templateEditor.active', 'hero')
+            ->assertDontSee('Separate editor')
+            ->set('data.templateEditor.active', 'simple')
+            ->assertSee('Separate editor')
+            ->assertSet('data.templateEditor.drafts.simple.body.content.0.content.0.text', 'Keep draft');
+    }
+
+    #[Test]
+    public function a_template_without_form_fields_can_be_selected_without_storing_an_empty_payload(): void
+    {
+        $this->replaceSimpleSchema(static fn (): array => []);
+
+        Livewire::test(CreateArticle::class)
+            ->set('data.title', 'Article')
+            ->set('data.templateEditor.active', 'simple')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $article = Article::query()->sole();
+        $this->assertSame('simple', $article->template);
+        $this->assertNull(app(TemplateStorage::class)->read($article, 'simple'));
+    }
+
+    #[Test]
+    public function a_default_applies_only_to_new_owners_and_only_when_available(): void
+    {
+        $article = Article::create(['title' => 'Without a template']);
+
+        TemplateEditor::configureUsing(
+            static fn (TemplateEditor $editor) => $editor->defaultTemplate('simple'),
+            function () use ($article): void {
+                Livewire::test(CreateArticle::class)->assertSet('data.templateEditor.active', 'simple');
+                Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+                    ->assertSet('data.templateEditor.active', null);
+            },
+        );
+
+        TemplateEditor::configureUsing(
+            static fn (TemplateEditor $editor) => $editor->defaultTemplate('unregistered'),
+            static fn () => Livewire::test(CreateArticle::class)->assertSet('data.templateEditor.active', null),
+        );
     }
 
     #[Test]
