@@ -3,6 +3,9 @@
 namespace Workbench\App\Filament;
 
 use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\TemplateRegistry;
+use ApiMedia\Templates\TemplateStorageSchema;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -37,8 +40,19 @@ final class ArticleResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $templates = app(TemplateRegistry::class)->all();
+
         return $table
-            ->columns([TextColumn::make('title')->label('Название статьи')])
+            ->columns([
+                TextColumn::make('title')->label('Название статьи'),
+                TextColumn::make(TemplateStorageSchema::ACTIVE_KEY)
+                    ->label('Шаблон')
+                    ->badge()
+                    ->formatStateUsing(static fn (string $state): string => $templates[$state]->label ?? $state)
+                    ->icon(static fn (string $state): string|BackedEnum|null => $templates[$state]->icon ?? null)
+                    ->color(static fn (string $state): string => $templates[$state]->color ?? 'gray')
+                    ->placeholder('Без шаблона'),
+            ])
             ->recordActions([ViewAction::make(), EditAction::make(), DeleteAction::make()]);
     }
 
