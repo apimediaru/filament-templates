@@ -5,10 +5,30 @@ namespace ApiMedia\Templates;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
+use Spatie\LaravelData\Data;
+use UnexpectedValueException;
 
 final readonly class TemplateStorage
 {
     public function __construct(private TemplateRegistry $registry) {}
+
+    /** @return array{template: null, data: null}|array{template: string, data: Data} */
+    public function published(Model&TemplateOwner $owner): array
+    {
+        $key = $owner->getRawOriginal(TemplateStorageSchema::ACTIVE_KEY);
+        if ($key === null) {
+            return ['template' => null, 'data' => null];
+        }
+
+        $definition = $this->registry->all()[$key]
+            ?? throw new UnexpectedValueException("Published template [{$key}] is not registered.");
+
+        return [
+            'template' => $definition->key,
+            'data' => $definition->dataClass::from($this->read($owner, $definition->key) ?? [])
+                ->additional(['template' => $definition->key]),
+        ];
+    }
 
     /** @return array<array-key, mixed>|null */
     public function read(Model&TemplateOwner $owner, string $key): ?array

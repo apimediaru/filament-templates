@@ -4,12 +4,17 @@ namespace Workbench\App\Providers;
 
 use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
+use ApiMedia\Templates\TemplateStorage;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Spatie\LaravelData\Support\TypeScriptTransformer\DataTypeScriptTransformer;
+use Workbench\App\Data\ArticleData;
+use Workbench\App\Data\GalleryData;
 use Workbench\App\Data\HeroData;
 use Workbench\App\Data\SimpleData;
 use Workbench\App\Models\Article;
@@ -24,6 +29,13 @@ final class WorkbenchServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app['config']->set([
+            'typescript-transformer.auto_discover_types' => [dirname(__DIR__)],
+            'typescript-transformer.output_file' => dirname(__DIR__, 3).'/.phpunit.cache/templates-types/article.d.ts',
+            'typescript-transformer.transformers' => [DataTypeScriptTransformer::class],
+            'workbench.gallery_template' => env('WORKBENCH_GALLERY_TEMPLATE', false),
+        ]);
+
         $this->app->singleton(TemplateRegistry::class, static function (): TemplateRegistry {
             $simple = new TemplateDefinition(
                 key: 'simple',
@@ -42,9 +54,21 @@ final class WorkbenchServiceProvider extends ServiceProvider
                 schema: static fn (): array => [TextInput::make('headline')->label('Заголовок')->required()],
             );
 
+            $definitions = [$simple, $hero];
+            if (config('workbench.gallery_template')) {
+                $definitions[] = new TemplateDefinition(
+                    key: 'gallery',
+                    label: 'Галерея',
+                    icon: 'heroicon-o-photo',
+                    color: 'warning',
+                    dataClass: GalleryData::class,
+                    schema: static fn (): array => [TextInput::make('imageCount')->label('Число изображений')->integer()->required()],
+                );
+            }
+
             return new TemplateRegistry(
-                definitions: [$simple, $hero],
-                defaults: [$simple->key, $hero->key],
+                definitions: $definitions,
+                defaults: array_map(static fn (TemplateDefinition $template): string => $template->key, $definitions),
                 overrides: [LandingPage::class => [$hero->key]],
             );
         });
@@ -54,6 +78,11 @@ final class WorkbenchServiceProvider extends ServiceProvider
     {
         $templateKeys = self::templateKeys(...);
         Route::get('/api/templates', $templateKeys);
+        Route::get('/api/articles/{article}', static fn (Article $article, TemplateStorage $storage): ArticleData => new ArticleData(
+            $article->getKey(),
+            $article->title,
+            ...$storage->published($article),
+        ))->middleware(SubstituteBindings::class);
 
         if ($this->app->runningInConsole()) {
             Artisan::command('workbench:templates', function (TemplateRegistry $registry) use ($templateKeys): void {

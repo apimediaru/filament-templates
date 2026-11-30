@@ -1,0 +1,130 @@
+<?php
+
+namespace ApiMedia\Templates\Tests;
+
+use ApiMedia\Templates\TemplateRegistry;
+use ApiMedia\Templates\TemplateStorage;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Orchestra\Testbench\Concerns\WithWorkbench;
+use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
+use Workbench\App\Data\GalleryData;
+use Workbench\App\Filament\ArticleResource\CreateArticle;
+use Workbench\App\Filament\ArticleResource\EditArticle;
+use Workbench\App\Models\Article;
+
+final class TemplateResponseTest extends TestCase
+{
+    use RefreshDatabase;
+    use WithWorkbench;
+
+    protected $enablesPackageDiscoveries = true;
+
+    protected function beforeRefreshingDatabase(): void
+    {
+        $database = DB::connection()->getDatabaseName();
+        if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
+            throw new RuntimeException('Template response tests require a dedicated database ending in _test.');
+        }
+    }
+
+    #[Test]
+    public function the_workbench_endpoint_publishes_only_the_template_saved_through_filament(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('workbench'));
+        $body = [
+            'type' => 'doc',
+            'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Published body']]]],
+        ];
+        Livewire::test(CreateArticle::class)
+            ->set('data.title', 'Article')
+            ->set('data.templateEditor.active', 'hero')
+            ->set('data.templateEditor.drafts.hero.headline', '')
+            ->set('data.templateEditor.active', 'simple')
+            ->set('data.templateEditor.drafts.simple.body', $body)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $article = Article::query()->sole();
+        $url = '/api/articles/'.$article->getRouteKey();
+        $this->getJson($url)->assertOk()->assertExactJson([
+            'id' => $article->getKey(),
+            'title' => 'Article',
+            'template' => 'simple',
+            'data' => ['template' => 'simple', 'body' => '<p>Published body</p>'],
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+            ->set('data.templateEditor.active', 'hero')
+            ->call('save')
+            ->assertHasFormErrors(['templateEditor.drafts.hero.headline' => 'required']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.body', '<p>Published body</p>');
+
+        $page->set('data.templateEditor.drafts.hero.headline', 'Published headline')
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->getJson($url)->assertOk()->assertExactJson([
+            'id' => $article->getKey(),
+            'title' => 'Article',
+            'template' => 'hero',
+            'data' => ['template' => 'hero', 'headline' => 'Published headline'],
+        ]);
+
+        $page->set('data.templateEditor.active', null)
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->getJson($url)->assertOk()->assertExactJson([
+            'id' => $article->getKey(),
+            'title' => 'Article',
+            'template' => null,
+            'data' => null,
+        ]);
+    }
+
+    #[Test]
+    public function a_new_registration_publishes_its_concrete_dto_and_mapped_fields(): void
+    {
+        config(['workbench.gallery_template' => true]);
+        Filament::setCurrentPanel(Filament::getPanel('workbench'));
+
+        Livewire::test(CreateArticle::class)
+            ->set('data.title', 'Gallery')
+            ->set('data.templateEditor.active', 'gallery')
+            ->set('data.templateEditor.drafts.gallery.imageCount', 3)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $article = Article::query()->sole();
+        $storage = app(TemplateStorage::class);
+        $this->assertInstanceOf(GalleryData::class, $storage->published($article)['data']);
+
+        $this->getJson('/api/articles/'.$article->getRouteKey())->assertOk()->assertExactJson([
+            'id' => $article->getKey(),
+            'title' => 'Gallery',
+            'template' => 'gallery',
+            'data' => ['template' => 'gallery', 'image_count' => 3],
+        ]);
+    }
+
+    #[Test]
+    public function a_registered_but_unselectable_template_still_uses_its_current_dto(): void
+    {
+        $article = app(TemplateStorage::class)->save(new Article(['title' => 'Archived']), 'hero', [
+            'hero' => ['headline' => 'Keep', 'body' => 'Old field', 'template' => 'old-key'],
+        ]);
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry(
+            array_values(app(TemplateRegistry::class)->all()),
+        ));
+
+        $this->getJson('/api/articles/'.$article->getRouteKey())->assertOk()->assertExactJson([
+            'id' => $article->getKey(),
+            'title' => 'Archived',
+            'template' => 'hero',
+            'data' => ['template' => 'hero', 'headline' => 'Keep'],
+        ]);
+    }
+}

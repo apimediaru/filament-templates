@@ -5,6 +5,7 @@ env:
 
 providers:
   - ApiMedia\Templates\TemplatesServiceProvider
+  - Spatie\LaravelTypeScriptTransformer\TypeScriptTransformerServiceProvider
   - Workbench\App\Providers\WorkbenchServiceProvider
   - Workbench\App\Providers\WorkbenchPanelProvider
 

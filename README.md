@@ -48,3 +48,28 @@ $article = $storage->save($article, null);
 В `handleRecordCreation()` и `handleRecordUpdate()` передайте модель и данные формы в `TemplateEditor::save($record, $data)`. В модальных `CreateAction` и `EditAction` используйте тот же вызов в `using()`. Для создания в `HasMany` передайте модель, полученную через `$owner->articles()->make()`, чтобы внешний ключ связи был заполнен до транзакции. Полный пример есть в ресурсах [статьи](workbench/app/Filament/ArticleResource.php) и [менеджера связей](workbench/app/Filament/LandingPageResource/ArticlesRelationManager.php).
 
 Схема определения описывает обычные поля JSON шаблона. Укажите поля, нужные для публикации, через `required()`. Правила обязательности действуют при выборе шаблона для сохранения. Остальные правила Filament проверяют и значения черновиков. Для полей `RichEditor` используйте `->live()`, как в [определении Workbench](workbench/app/Providers/WorkbenchServiceProvider.php). Эта привязка передаёт документ целиком и укладывается в стандартный лимит глубины пути обновления Livewire в модальных формах.
+
+## REST и TypeScript
+
+После сохранения статьи в Workbench откройте `GET /api/articles/{id}`. Маршрут принадлежит витрине и возвращает её [ArticleData](workbench/app/Data/ArticleData.php) с общей информацией о статье и парой из `TemplateStorage::published($article)`.
+
+`published()` берёт сохранённый ключ владельца, находит определение и загружает поля только этого шаблона. Значение `data` — экземпляр зарегистрированного Spatie Data DTO, созданный из сохранённых полей. При сериализации пакет добавляет к DTO `data.template` из определения. Имена и типы остальных полей задаёт сам DTO. При снятом выборе оба ключа ответа имеют значение `null`.
+
+Для вывода типов подключите `spatie/laravel-typescript-transformer:^2.6`. Добавьте `#[TypeScriptTransformer(TemplateResponseTransformer::class)]` на внешний Spatie Data DTO с публичными свойствами `template` и `data`. Оставьте оба JSON-имени без переименования. Запустите обычный `php artisan typescript:transform` с существующим списком путей, включающим внешний DTO и типы, на которые ссылаются его поля. Трансформер Spatie применяет обычные правила для общих полей ответа и для каждого зарегистрированного DTO. Литеральные ключи строятся из реестра. В стартере используйте тот же `make app-dts`, включая генерацию `ApiMedia.Tgs.Data.Block`.
+
+При добавлении варианта нужны его DTO, схема и регистрация. Название для интерфейса меняется только в определении. Чтобы снять вариант с выбора, уберите его из соответствующего набора и сохраните определение для ранее сохранённых записей. Такой вариант остаётся в REST и TypeScript. Перед полным удалением определения мигрируйте записи с этим активным ключом. Строка с удалённым ключом приводит к ошибке чтения.
+
+Из корня devstack стартера можно сгенерировать оба контракта и скомпилировать примеры:
+
+```sh
+docker compose exec -T -w /var/www/filament-templates app sh -ec '
+    php vendor/bin/testbench typescript:transform
+    cp .phpunit.cache/templates-types/article.d.ts .phpunit.cache/templates-types/two.d.ts
+    WORKBENCH_GALLERY_TEMPLATE=true php vendor/bin/testbench typescript:transform
+    cp .phpunit.cache/templates-types/article.d.ts .phpunit.cache/templates-types/three.d.ts
+'
+docker compose exec -T -w /var/www/filament-templates npm \
+    npm exec --yes --package=typescript@5.9.3 -- sh tests/types/check.sh
+```
+
+Компилятор принимает [исходный switch](tests/types/article.ts) для двух шаблонов. После подключения Gallery он выдаёт TS2322 на присваивании `never`. [Switch с Gallery](tests/types/article-with-gallery.ts) проходит с новым контрактом.
