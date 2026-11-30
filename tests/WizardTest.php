@@ -7,6 +7,7 @@ use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplatesServiceProvider;
 use App\Templates\FeatureStoryTemplate;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -150,6 +151,22 @@ final class WizardTest extends TestCase
         $this->artisan('migrate')->assertSuccessful();
         $this->assertTrue(Schema::hasColumn('news', 'template'));
         $this->assertTrue(Schema::hasTable('news_template_data'));
+    }
+
+    #[Test]
+    public function a_failed_sqlite_migration_leaves_the_owner_unchanged(): void
+    {
+        Schema::create('news', fn (Blueprint $table) => $table->id());
+        Schema::create('news_template_data', fn (Blueprint $table) => $table->id());
+        $this->artisan('make:template-storage', ['model' => News::class, '--no-interaction' => true])->assertSuccessful();
+
+        try {
+            $this->artisan('migrate')->run();
+            $this->fail('Expected a conflict with the existing storage table.');
+        } catch (QueryException) {
+            $this->assertFalse(Schema::hasColumn('news', 'template'));
+            $this->assertTrue(Schema::hasColumn('news_template_data', 'id'));
+        }
     }
 
     #[Test]

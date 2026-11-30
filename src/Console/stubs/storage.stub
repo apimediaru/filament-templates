@@ -3,6 +3,7 @@
 use ApiMedia\Templates\TemplateStorageSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -19,11 +20,21 @@ return new class extends Migration
 
     public function up(): void
     {
-        if (self::ADDS_ACTIVE_KEY) {
-            Schema::connection($this->getConnection())->table(self::OWNER_TABLE, TemplateStorageSchema::addActiveKey(...));
-        }
+        $connection = DB::connection($this->getConnection());
+        $create = function (): void {
+            if (self::ADDS_ACTIVE_KEY) {
+                Schema::connection($this->getConnection())->table(self::OWNER_TABLE, TemplateStorageSchema::addActiveKey(...));
+            }
 
-        TemplateStorageSchema::create(self::TABLE, self::OWNER_TABLE, self::OWNER_KEY, $this->getConnection());
+            TemplateStorageSchema::create(self::TABLE, self::OWNER_TABLE, self::OWNER_KEY, $this->getConnection());
+        };
+
+        // Laravel's SQLite migrator does not wrap DDL in a transaction.
+        if ($connection->getDriverName() === 'sqlite') {
+            $connection->transaction($create);
+        } else {
+            $create();
+        }
     }
 
     public function down(): void

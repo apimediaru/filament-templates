@@ -62,15 +62,41 @@ final class MakeTemplateStorage extends Command implements PromptsForMissingInpu
         $existingKey = $this->option('existing-key')
             || ($this->input->isInteractive() && $this->confirm("Does [{$ownerTable}.{$key}] already exist as a nullable column?"));
 
-        $migration = "create_{$table}_table.php";
         $directory = $this->laravel->databasePath('migrations');
+        $filesystem->ensureDirectoryExists($directory);
+        // Serialize the scan and exclusive creation across invocations in this checkout.
+        $lock = fopen($this->laravel->basePath('composer.json'), 'rb');
+        if ($lock === false || ! flock($lock, LOCK_EX)) {
+            $this->error('Could not lock the project for migration generation.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $path = $this->writeMigration($filesystem, $files, $directory, $table, $ownerTable, $ownerKey, $model->getConnectionName(), $existingKey);
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        } finally {
+            fclose($lock);
+        }
+
+        $this->info("Created {$path}.");
+        $this->line("Have {$class} implement TemplateOwner (ApiMedia\\Templates\\TemplateOwner) and return '{$table}' from templateStorageTable().");
+        $this->line('Run php artisan migrate.');
+
+        return self::SUCCESS;
+    }
+
+    private function writeMigration(Filesystem $filesystem, ScaffoldFiles $files, string $directory, string $table, string $ownerTable, string $ownerKey, ?string $connection, bool $existingKey): string
+    {
+        $migration = "create_{$table}_table.php";
         $lastTimestamp = '';
         foreach ($filesystem->glob("{$directory}/*_*.php") ?: [] as $existingMigration) {
             $filename = basename($existingMigration);
             if (str_ends_with($filename, "_{$migration}") || str_ends_with($filename, "_create_{$table}.php")) {
-                $this->error("A migration for [{$table}] already exists.");
-
-                return self::FAILURE;
+                throw new RuntimeException("A migration for [{$table}] already exists.");
             }
 
             if (preg_match('/^(\d{4}_\d{2}_\d{2}_\d{6})_/', $filename, $matches)) {
@@ -83,24 +109,14 @@ final class MakeTemplateStorage extends Command implements PromptsForMissingInpu
             $timestamp = Date::createFromFormat('Y_m_d_His', $lastTimestamp)->addSecond()->format('Y_m_d_His');
         }
         $path = "{$directory}/{$timestamp}_{$migration}";
-        try {
-            $files->write([$path => $files->render('storage', [
-                '{{ table }}' => var_export($table, true),
-                '{{ owner table }}' => var_export($ownerTable, true),
-                '{{ owner key }}' => var_export($ownerKey, true),
-                '{{ connection }}' => var_export($model->getConnectionName(), true),
-                '{{ add active key }}' => var_export(! $existingKey, true),
-            ])]);
-        } catch (RuntimeException $exception) {
-            $this->error($exception->getMessage());
+        $files->write([$path => $files->render('storage', [
+            '{{ table }}' => var_export($table, true),
+            '{{ owner table }}' => var_export($ownerTable, true),
+            '{{ owner key }}' => var_export($ownerKey, true),
+            '{{ connection }}' => var_export($connection, true),
+            '{{ add active key }}' => var_export(! $existingKey, true),
+        ])]);
 
-            return self::FAILURE;
-        }
-
-        $this->info("Created {$path}.");
-        $this->line("Have {$class} implement TemplateOwner (ApiMedia\\Templates\\TemplateOwner) and return '{$table}' from templateStorageTable().");
-        $this->line('Run php artisan migrate.');
-
-        return self::SUCCESS;
+        return $path;
     }
 }
