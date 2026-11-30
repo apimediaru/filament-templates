@@ -108,7 +108,7 @@ final class OwnerStorageTest extends TestCase
         $landing = $storage->save(new LandingPage(['title' => 'Landing']), 'hero', ['hero' => ['headline' => 'Discard']]);
 
         $migration = 'workbench/database/migrations/2026_11_30_000003_create_landing_page_template_data.php';
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--path' => dirname(__DIR__).'/'.$migration, '--realpath' => true])->assertSuccessful();
         $this->assertFalse(Schema::hasTable('landing_page_template_data'));
         $this->assertSame('hero', $landing->fresh()->template);
         $this->assertSame(['body' => 'Keep'], $storage->read($article, 'simple'));

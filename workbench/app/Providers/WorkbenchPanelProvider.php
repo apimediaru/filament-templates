@@ -5,6 +5,8 @@ namespace Workbench\App\Providers;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Workbench\App\Filament\ArticleResource;
+use Workbench\App\Filament\LandingPageResource;
 use Workbench\App\Pages\TemplateCatalog;
 
 final class WorkbenchPanelProvider extends PanelProvider
@@ -17,6 +19,7 @@ final class WorkbenchPanelProvider extends PanelProvider
             ->path('admin')
             ->brandName('Filament Templates Workbench')
             ->pages([TemplateCatalog::class])
+            ->resources([ArticleResource::class, LandingPageResource::class])
             ->middleware(['web', DispatchServingFilamentEvent::class]);
     }
 }

@@ -4,7 +4,7 @@ namespace Workbench\App\Providers;
 
 use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
-use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -31,7 +31,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
                 icon: 'heroicon-o-document-text',
                 color: 'info',
                 dataClass: SimpleData::class,
-                schema: static fn (): array => [Textarea::make('body')->label('Текст')],
+                schema: static fn (): array => [RichEditor::make('body')->label('Текст')->live()->toolbarButtons([['bold', 'italic']])],
             );
             $hero = new TemplateDefinition(
                 key: 'hero',
@@ -39,7 +39,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
                 icon: 'heroicon-o-star',
                 color: 'success',
                 dataClass: HeroData::class,
-                schema: static fn (): array => [TextInput::make('headline')->label('Заголовок')],
+                schema: static fn (): array => [TextInput::make('headline')->label('Заголовок')->required()],
             );
 
             return new TemplateRegistry(

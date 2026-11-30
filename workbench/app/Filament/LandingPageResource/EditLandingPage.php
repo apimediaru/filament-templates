@@ -1,0 +1,18 @@
+<?php
+
+namespace Workbench\App\Filament\LandingPageResource;
+
+use ApiMedia\Templates\TemplateEditor;
+use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
+use Workbench\App\Filament\LandingPageResource;
+
+final class EditLandingPage extends EditRecord
+{
+    protected static string $resource = LandingPageResource::class;
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        return TemplateEditor::save($record, $data);
+    }
+}
