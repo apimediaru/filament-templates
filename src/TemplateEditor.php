@@ -7,9 +7,14 @@ use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Livewire\Livewire;
+
+use function Livewire\store;
 
 final class TemplateEditor extends Group
 {
+    private const string BASELINES = 'templateEditorBaselines';
+
     private const string STATE = 'templateEditor';
 
     protected function setUp(): void
@@ -19,45 +24,53 @@ final class TemplateEditor extends Group
         $this->statePath(self::STATE)
             ->columnSpanFull()
             ->schema(fn (): array => $this->editorSchema())
-            ->mutateDehydratedStateUsing(fn (array $state): array => [
-                'active' => $state['active'],
-                'drafts' => $this->changedDrafts($state),
-            ]);
+            ->afterStateHydrated(function (): void {
+                $this->setBaseline([]);
+                $this->rawState(['active' => $this->originalKey()]);
+                $this->loadDraft($this->activeKey());
+            })
+            ->mutateDehydratedStateUsing(fn (array $state): array => $this->submission($state));
     }
 
-    private function changedDrafts(array $state): array
+    private function submission(array $state): array
     {
+        $baseline = $this->baseline();
+        $rawDrafts = $this->getRawState()['drafts'] ?? [];
         $drafts = [];
         foreach ($state['drafts'] ?? [] as $slot => $data) {
+            if (! isset($baseline[$slot], $rawDrafts[$slot])) {
+                continue;
+            }
+
             $key = rawurldecode((string) $slot);
-            $baseline = $this->getRawState()['baseline'][$slot] ?? '';
-            $draft = $this->draft($key);
-            if ($draft === null) {
-                continue;
-            }
-
             $stored = $this->storedDraft($key);
+            $digest = self::digest($rawDrafts[$slot]);
             $data ??= [];
-            if ($stored === $data) {
-                continue;
+
+            if ($stored !== $data && ($digest !== $baseline[$slot] || ($stored === null && $key === $state['active']))) {
+                $drafts[$key] = $data;
             }
 
-            if (
-                ! is_string($baseline)
-                || ! hash_equals($this->digest($key, $draft, $stored), $baseline)
-                || ($stored === null && $key === $state['active'])
-            ) {
-                $drafts[$key] = $data;
+            if (isset($drafts[$key]) || $stored === $data) {
+                $baseline[$slot] = $digest;
             }
         }
 
-        return $drafts;
+        return [
+            'active' => $state['active'],
+            'drafts' => $drafts,
+            'path' => $this->getStatePath(),
+            'baseline' => $baseline,
+        ];
     }
 
     public function toEmbeddedHtml(): string
     {
-        // Livewire can bundle the first selection with another field as an update of their parent state.
         $this->loadDraft($this->activeKey());
+
+        $state = $this->getRawState();
+        $state['drafts'] = array_intersect_key($state['drafts'] ?? [], $this->baseline());
+        $this->rawState($state);
 
         return parent::toEmbeddedHtml();
     }
@@ -84,10 +97,6 @@ final class TemplateEditor extends Group
                 ->options($options)
                 ->placeholder('Без шаблона')
                 ->live()
-                ->afterStateHydrated(function (Select $component): void {
-                    $component->state($this->originalKey());
-                    $this->loadDraft($component->getState());
-                })
                 ->afterStateUpdated(fn (mixed $state) => $this->loadDraft($state)),
         ];
 
@@ -103,9 +112,19 @@ final class TemplateEditor extends Group
                 ->statePath('drafts.'.$slot)
                 ->schema(TemplateDraftSchema::make()
                     ->components($template->schema())
-                    ->active(fn (): bool => $this->activeKey() === $key))
-                ->hidden(fn (): bool => $this->activeKey() !== $key && ! isset($this->getRawState()['baseline'][$slot]))
+                    ->active(function () use ($key): bool {
+                        if ($this->activeKey() !== $key) {
+                            return false;
+                        }
+
+                        // A Livewire update of the whole form can submit before the select hook or render.
+                        $this->loadDraft($key);
+
+                        return true;
+                    }))
+                ->hidden(fn (): bool => $this->activeKey() !== $key && ! isset($this->baseline()[$slot]))
                 ->disabled($key === $unavailable)
+                ->validatedWhenNotDehydrated(false)
                 // A disabled HTML fieldset excludes inactive inputs from native form validation.
                 ->extraAttributes(fn (): array => $this->activeKey() === $key ? [] : ['disabled' => true, 'style' => 'display: none']);
         }
@@ -125,16 +144,49 @@ final class TemplateEditor extends Group
 
     private function loadDraft(mixed $key): void
     {
-        if (! is_string($key) || isset($this->getRawState()['baseline'][self::slot($key)]) || ! ($draft = $this->draft($key))) {
+        if (! is_string($key)) {
             return;
         }
 
-        $stored = $this->storedDraft($key);
-        $draft->fill($stored);
+        $slot = self::slot($key);
+        $baseline = $this->baseline();
+        if (isset($baseline[$slot]) || ! ($draft = $this->draft($key))) {
+            return;
+        }
 
-        $state = $this->getRawState();
-        $state['baseline'][self::slot($key)] = $this->digest($key, $draft, $stored);
-        $this->rawState($state);
+        $entered = $draft->getRawState();
+        $draft->load($this->storedDraft($key));
+        $loaded = $draft->getRawState();
+        $baseline[$slot] = self::digest($loaded);
+        $this->setBaseline($baseline);
+        $draft->rawState($draft->isDisabled() ? $loaded : $entered + $loaded);
+    }
+
+    private function baseline(): array
+    {
+        return store($this->getLivewire())->find(self::BASELINES, $this->getStatePath(), []);
+    }
+
+    private function setBaseline(array $baseline): void
+    {
+        store($this->getLivewire())->push(self::BASELINES, $baseline, $this->getStatePath());
+    }
+
+    /** @internal */
+    public static function registerLivewireHooks(): void
+    {
+        // Livewire verifies the snapshot checksum before hydration and applies client property updates afterward.
+        Livewire::listen('hydrate', static function ($component, array $memo): void {
+            if (isset($memo[self::BASELINES])) {
+                store($component)->set(self::BASELINES, $memo[self::BASELINES]);
+            }
+        });
+
+        Livewire::listen('dehydrate', static function ($component, $context): void {
+            if ($baselines = store($component)->get(self::BASELINES)) {
+                $context->addMemo(self::BASELINES, $baselines);
+            }
+        });
     }
 
     private function draft(string $key): ?TemplateDraftSchema
@@ -149,16 +201,9 @@ final class TemplateEditor extends Group
         return $record instanceof TemplateOwner ? app(TemplateStorage::class)->read($record, $key) : null;
     }
 
-    private function digest(string $key, TemplateDraftSchema $draft, ?array $stored): string
+    private static function digest(array $state): string
     {
-        // Bind the client snapshot to the saved payload so edits can be saved repeatedly on the same page.
-        return hash_hmac('sha256', serialize([
-            $this->getModel(),
-            $this->getRecord()?->getKey(),
-            $key,
-            $stored,
-            $draft->getRawState(),
-        ]), app('encrypter')->getKey());
+        return hash('sha256', serialize($state));
     }
 
     private static function slot(string $key): string
@@ -179,6 +224,10 @@ final class TemplateEditor extends Group
     {
         $editor = Arr::pull($data, self::STATE);
         $saved = app(TemplateStorage::class)->save($owner->fill($data), $editor['active'], $editor['drafts']);
+
+        if (($component = Livewire::current()) && isset($editor['path'], $editor['baseline'])) {
+            store($component)->push(self::BASELINES, $editor['baseline'], $editor['path']);
+        }
 
         if ($owner->exists) {
             $owner->setRawAttributes($saved->getAttributes())->syncChanges()->syncOriginal();

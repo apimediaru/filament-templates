@@ -7,6 +7,8 @@ use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplateStorage;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +131,165 @@ final class TemplateEditorTest extends TestCase
     }
 
     #[Test]
+    public function a_bundled_first_selection_loads_saved_content_before_saving(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $simple = ['body' => '<p>Saved Simple</p>', 'legacy' => 'Keep'];
+        $article = $storage->save(new Article(['title' => 'Article']), 'hero', [
+            'hero' => ['headline' => 'Hero'],
+            'simple' => $simple,
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['templateEditor']['active'] = 'simple';
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors()
+            ->assertSet('data.templateEditor.drafts.simple.body.content.0.content.0.text', 'Saved Simple');
+
+        $this->assertSame('simple', $article->fresh()->template);
+        $this->assertSame($simple, $storage->read($article, 'simple'));
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['templateEditor']['active'] = 'hero';
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors()
+            ->assertSet('data.templateEditor.drafts.hero.headline', 'Hero');
+
+        $this->assertSame('hero', $article->fresh()->template);
+        $this->assertSame(['headline' => 'Hero'], $storage->read($article, 'hero'));
+    }
+
+    #[Test]
+    public function a_bundled_first_selection_validates_and_saves_input_already_in_the_update(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Article']), 'simple', [
+            'simple' => ['body' => '<p>Saved Simple</p>'],
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['templateEditor']['active'] = 'hero';
+        $data['templateEditor']['drafts']['hero']['headline'] = 'Bundled Hero';
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('hero', $article->fresh()->template);
+        $this->assertSame(['headline' => 'Bundled Hero'], $storage->read($article, 'hero'));
+
+        Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+            ->assertSet('data.templateEditor.drafts.hero.headline', 'Bundled Hero');
+    }
+
+    #[Test]
+    public function inactive_drafts_allow_empty_required_rich_text_but_validate_supplied_arrays(): void
+    {
+        $this->replaceSimpleSchema(static fn (): array => [
+            RichEditor::make('body')->required(),
+            KeyValue::make('meta')->rules(['required_array_keys:title']),
+        ]);
+        $emptyDocument = ['type' => 'doc', 'content' => [['type' => 'paragraph']]];
+        $page = Livewire::test(CreateArticle::class)
+            ->set('data.title', 'Article')
+            ->set('data.templateEditor.active', 'simple')
+            ->set('data.templateEditor.drafts.simple.body', $emptyDocument)
+            ->set('data.templateEditor.drafts.simple.meta', ['description' => 'Missing title'])
+            ->set('data.templateEditor.active', 'hero')
+            ->set('data.templateEditor.drafts.hero.headline', 'Hero');
+
+        $page->call('create')
+            ->assertHasFormErrors(['templateEditor.drafts.simple.meta' => 'required_array_keys'])
+            ->assertHasNoFormErrors(['templateEditor.drafts.simple.body']);
+
+        $page->set('data.templateEditor.drafts.simple.meta', ['title' => 'Title'])
+            ->set('data.templateEditor.active', 'simple')
+            ->call('create')
+            ->assertHasFormErrors(['templateEditor.drafts.simple.body']);
+
+        $page->set('data.templateEditor.active', 'hero')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $article = Article::query()->sole();
+        $this->assertSame('hero', $article->template);
+        $this->assertSame(['body' => '<p></p>', 'meta' => ['title' => 'Title']], app(TemplateStorage::class)->read($article, 'simple'));
+    }
+
+    #[Test]
+    public function an_unavailable_original_template_does_not_validate_or_replace_its_payload(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $original = ['legacy' => 'Keep'];
+        $article = $storage->save(new Article(['title' => 'Article']), 'simple', ['simple' => $original]);
+        $this->replaceSimpleSchema(static fn (): array => [RichEditor::make('body')->required()], available: false);
+
+        Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+            ->assertSet('data.templateEditor.active', 'simple')
+            ->assertFormFieldIsDisabled('templateEditor.template-simple.body')
+            ->set('data.title', 'Renamed')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Renamed', $article->fresh()->title);
+        $this->assertSame('simple', $article->fresh()->template);
+        $this->assertSame($original, $storage->read($article, 'simple'));
+    }
+
+    #[Test]
+    public function client_form_data_cannot_mark_an_unopened_draft_as_visited(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $simple = ['body' => '<p>Saved Simple</p>', 'legacy' => 'Keep'];
+        $article = $storage->save(new Article(['title' => 'Article']), 'hero', [
+            'hero' => ['headline' => 'Hero', 'legacy' => 'Keep Hero'],
+            'simple' => $simple,
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['title'] = 'Renamed';
+        $data['templateEditor']['baseline'] = ['hero' => 'invalid', 'simple' => 'invalid'];
+        $data['templateEditor']['drafts']['simple']['body'] = $this->richText('Unvisited');
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Renamed', $article->fresh()->title);
+        $this->assertSame(['headline' => 'Hero', 'legacy' => 'Keep Hero'], $storage->read($article, 'hero'));
+        $this->assertSame($simple, $storage->read($article, 'simple'));
+
+        $page->set('data.templateEditor.active', 'simple')
+            ->assertSet('data.templateEditor.drafts.simple.body.content.0.content.0.text', 'Saved Simple');
+    }
+
+    #[Test]
+    public function edit_formats_stored_fields_once_and_preserves_an_unchanged_payload(): void
+    {
+        $this->replaceSimpleSchema(static fn (): array => [
+            TextInput::make('price')
+                ->formatStateUsing(static fn (int $state): string => (string) ($state / 100))
+                ->dehydrateStateUsing(static fn ($state): int => (int) ($state * 100)),
+        ]);
+        $storage = app(TemplateStorage::class);
+        $original = ['price' => 12300, 'legacy' => 'Keep'];
+        $article = $storage->save(new Article(['title' => 'Article']), 'simple', ['simple' => $original]);
+
+        Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+            ->assertSet('data.templateEditor.drafts.simple.price', '123')
+            ->set('data.title', 'Renamed')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($original, $storage->read($article, 'simple'));
+        $this->assertSame('Renamed', $article->fresh()->title);
+    }
+
+    #[Test]
     public function saving_again_on_the_same_edit_page_can_restore_the_original_value(): void
     {
         $storage = app(TemplateStorage::class);
@@ -187,6 +348,25 @@ final class TemplateEditorTest extends TestCase
         Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
             ->set('data.templateEditor.active', 'extra.variant')
             ->assertSet('data.templateEditor.drafts.extra%2Evariant.headline', 'Extra headline');
+    }
+
+    #[Test]
+    public function a_stale_but_unchanged_draft_does_not_replace_a_newer_payload(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Article']), 'hero', [
+            'hero' => ['headline' => 'Original'],
+        ]);
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $newer = ['headline' => 'Newer', 'legacy' => 'Keep'];
+        $storage->save($article, 'hero', ['hero' => $newer]);
+
+        $page->set('data.title', 'Renamed')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Renamed', $article->fresh()->title);
+        $this->assertSame($newer, $storage->read($article, 'hero'));
     }
 
     #[Test]
@@ -253,6 +433,24 @@ final class TemplateEditorTest extends TestCase
             ->callAction(TestAction::make('delete')->table($article))
             ->assertHasNoActionErrors();
         $this->assertModelMissing($article);
+    }
+
+    private function replaceSimpleSchema(callable $schema, bool $available = true): void
+    {
+        $templates = app(TemplateRegistry::class)->all();
+        $simple = $templates['simple'];
+        $templates['simple'] = new TemplateDefinition(
+            $simple->key,
+            $simple->label,
+            $simple->icon,
+            $simple->color,
+            $simple->dataClass,
+            $schema,
+        );
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry(
+            array_values($templates),
+            $available ? ['simple', 'hero'] : ['hero'],
+        ));
     }
 
     private function richText(string $text): array
