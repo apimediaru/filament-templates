@@ -73,3 +73,24 @@ docker compose exec -T -w /var/www/filament-templates npm \
 ```
 
 Компилятор принимает [исходный switch](tests/types/article.ts) для двух шаблонов. После подключения Gallery он выдаёт TS2322 на присваивании `never`. [Switch с Gallery](tests/types/article-with-gallery.ts) проходит с новым контрактом.
+
+## Мастера Artisan
+
+`php artisan make:page-template` запрашивает имя, например `FeatureStory`. Для скрипта используйте:
+
+```sh
+php artisan make:page-template FeatureStory --no-interaction
+```
+
+Команда создаёт `app/Templates/FeatureStoryTemplate.php` и `app/Data/FeatureStoryData.php`. Она выводит вызов `FeatureStoryTemplate::definition()` и пример регистрации через `TemplateRegistry`. Добавьте определение и включите его ключ в нужные наборы моделей. Подпись, иконка и цвет задаются в определении. Поле `headline` в примере показывает связку схемы Filament и поля публичного DTO. При конфликте любого из двух путей команда завершается с ошибкой и сохраняет пользовательские файлы.
+
+`php artisan make:template-storage` запрашивает модель и уточняет, есть ли в её таблице nullable-колонка `template`. Для скрипта укажите имя модели из `App\\Models` или её полное имя:
+
+```sh
+php artisan make:template-storage Article --no-interaction
+php artisan make:template-storage Page --existing-key --no-interaction
+```
+
+Команда фиксирует таблицу владельца, его целочисленный первичный ключ, совместимый с `$table->id()`, и дочернюю таблицу в миграции. Если модель уже реализует `TemplateOwner`, команда использует её `templateStorageTable()`. В остальных случаях имя выводится из таблицы владельца и показывается в подсказке. Добавьте `TemplateOwner` к модели и верните показанное имя из `templateStorageTable()`, затем выполните `php artisan migrate`. Номер новой миграции ставит её после миграций, уже лежащих в `database/migrations`. Повторный запуск для той же таблицы отклоняется, если соответствующая миграция уже есть.
+
+Режим `--existing-key` подходит, когда более ранняя миграция уже создаёт nullable-`template`. Откат удаляет эту колонку только в режиме, где мастер сам добавил её. Структуру дочерней таблицы задаёт `TemplateStorageSchema`. Для второго определения на той же модели достаточно регистрации, новую миграцию не запускают.

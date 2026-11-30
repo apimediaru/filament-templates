@@ -1,0 +1,10 @@
+<?php
+
+namespace {{ namespace }}\Data;
+
+use Spatie\LaravelData\Data;
+
+final class {{ name }}Data extends Data
+{
+    public function __construct(public string $headline) {}
+}

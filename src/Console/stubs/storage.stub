@@ -1,0 +1,38 @@
+<?php
+
+use ApiMedia\Templates\TemplateStorageSchema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    private const string TABLE = {{ table }};
+
+    private const string OWNER_TABLE = {{ owner table }};
+
+    private const string OWNER_KEY = {{ owner key }};
+
+    private const bool ADDS_ACTIVE_KEY = {{ add active key }};
+
+    protected $connection = {{ connection }};
+
+    public function up(): void
+    {
+        if (self::ADDS_ACTIVE_KEY) {
+            Schema::connection($this->getConnection())->table(self::OWNER_TABLE, TemplateStorageSchema::addActiveKey(...));
+        }
+
+        TemplateStorageSchema::create(self::TABLE, self::OWNER_TABLE, self::OWNER_KEY, $this->getConnection());
+    }
+
+    public function down(): void
+    {
+        $schema = Schema::connection($this->getConnection());
+        $schema->drop(self::TABLE);
+
+        if (self::ADDS_ACTIVE_KEY) {
+            $schema->table(self::OWNER_TABLE, fn (Blueprint $table) => $table->dropColumn(TemplateStorageSchema::ACTIVE_KEY));
+        }
+    }
+};

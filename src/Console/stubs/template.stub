@@ -1,0 +1,22 @@
+<?php
+
+namespace {{ namespace }}\Templates;
+
+use ApiMedia\Templates\TemplateDefinition;
+use {{ namespace }}\Data\{{ name }}Data;
+use Filament\Forms\Components\TextInput;
+
+final class {{ name }}Template
+{
+    public static function definition(): TemplateDefinition
+    {
+        return new TemplateDefinition(
+            key: {{ key }},
+            label: {{ label }},
+            icon: 'heroicon-o-document-text',
+            color: 'info',
+            dataClass: {{ name }}Data::class,
+            schema: static fn (): array => [TextInput::make('headline')->required()],
+        );
+    }
+}
