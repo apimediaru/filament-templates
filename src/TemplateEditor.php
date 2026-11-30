@@ -4,12 +4,10 @@ namespace ApiMedia\Templates;
 
 use Closure;
 use Filament\Forms\Components\Select;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
 use Filament\Support\Enums\IconSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Js;
 use Livewire\Livewire;
 
 use function Filament\Support\generate_icon_html;
@@ -94,7 +92,8 @@ final class TemplateEditor extends Group
     public function separateSelector(): Select
     {
         $this->hasInlineSelector = false;
-        $this->visibleJs('$state?.active');
+        $this->hidden(fn (): bool => blank($this->activeKey()))
+            ->dehydratedWhenHidden();
 
         return $this->selector($this->getStatePath(isAbsolute: false).'.active')
             // The editor initializes the shared state for both new and existing records.
@@ -156,9 +155,7 @@ final class TemplateEditor extends Group
             $slot = self::slot($key);
 
             if ($schema = $template->schema()) {
-                $fields[] = Fieldset::make()
-                    ->hiddenLabel()
-                    ->contained(false)
+                $fields[] = Group::make()
                     ->columns(1)
                     ->key('template-'.$slot)
                     ->statePath('drafts.'.$slot)
@@ -174,12 +171,10 @@ final class TemplateEditor extends Group
 
                             return true;
                         }))
-                    ->hidden(fn (): bool => $this->activeKey() !== $key && ! isset($this->baseline()[$slot]))
-                    ->visibleJs("\$get('active') === ".Js::from($key))
+                    ->hidden(fn (): bool => $this->activeKey() !== $key)
+                    ->dehydratedWhenHidden(fn (): bool => isset($this->baseline()[$slot]))
                     ->disabled($key === $unavailable)
-                    ->validatedWhenNotDehydrated(false)
-                    // A disabled HTML fieldset excludes inactive inputs from native form validation.
-                    ->extraAttributes(fn (): array => $this->activeKey() === $key ? ['style' => 'padding-top: 0'] : ['disabled' => true]);
+                    ->validatedWhenNotDehydrated(false);
             }
 
             if ($activeSchema = $template->activeSchema()) {

@@ -132,8 +132,12 @@ final class TemplateEditorTest extends TestCase
         $page->set('data', $state)
             ->set('data.templateEditor.drafts.simple.body', $body)
             ->set('data.templateEditor.active', 'hero')
+            ->assertSeeHtml('id="form.templateEditor.template-hero.headline"')
+            ->assertDontSeeHtml('id="form.templateEditor.template-simple.body"')
             ->set('data.templateEditor.drafts.hero.headline', 'Hero title')
             ->set('data.templateEditor.active', 'simple')
+            ->assertSeeHtml('id="form.templateEditor.template-simple.body"')
+            ->assertDontSeeHtml('id="form.templateEditor.template-hero.headline"')
             ->assertSet('data.templateEditor.drafts.simple.body', $body)
             ->call('create')
             ->assertHasNoFormErrors();
