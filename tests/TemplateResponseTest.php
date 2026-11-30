@@ -2,7 +2,9 @@
 
 namespace ApiMedia\Templates\Tests;
 
+use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
+use ApiMedia\Templates\TemplateResponseTransformer;
 use ApiMedia\Templates\TemplateStorage;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,7 +13,12 @@ use Livewire\Livewire;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionClass;
 use RuntimeException;
+use Spatie\LaravelData\Data;
+use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
+use Spatie\TypeScriptTransformer\TypeScriptTransformerConfig;
+use Workbench\App\Data\ArticleData;
 use Workbench\App\Data\GalleryData;
 use Workbench\App\Filament\ArticleResource\CreateArticle;
 use Workbench\App\Filament\ArticleResource\EditArticle;
@@ -30,6 +37,17 @@ final class TemplateResponseTest extends TestCase
         if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
             throw new RuntimeException('Template response tests require a dedicated database ending in _test.');
         }
+    }
+
+    #[Test]
+    public function registered_data_retains_its_class_level_typescript_contract(): void
+    {
+        $variant = new TemplateDefinition('status', 'Status', 'star', 'info', StatusData::class, static fn (): array => []);
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry([$variant]));
+        $transformer = new TemplateResponseTransformer(app(TypeScriptTransformerConfig::class));
+        $response = $transformer->transform(new ReflectionClass(ArticleData::class), 'ArticleData');
+
+        $this->assertStringContainsString("'ready'", $response->transformed);
     }
 
     #[Test]
@@ -127,4 +145,10 @@ final class TemplateResponseTest extends TestCase
             'data' => ['template' => 'hero', 'headline' => 'Keep'],
         ]);
     }
+}
+
+#[LiteralTypeScriptType(['status' => "'ready'"])]
+final class StatusData extends Data
+{
+    public string $status = 'ready';
 }
