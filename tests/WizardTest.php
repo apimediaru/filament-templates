@@ -170,6 +170,31 @@ final class WizardTest extends TestCase
     }
 
     #[Test]
+    public function a_failed_sqlite_rollback_preserves_the_active_key_and_payload(): void
+    {
+        Schema::create('news', fn (Blueprint $table) => $table->id());
+        $this->artisan('make:template-storage', ['model' => News::class, '--no-interaction' => true])->assertSuccessful();
+        $this->artisan('migrate')->assertSuccessful();
+
+        Schema::table('news', fn (Blueprint $table) => $table->index('template'));
+        DB::table('news')->insert(['id' => 1, 'template' => 'simple']);
+        $payload = ['owner_id' => 1, 'template_key' => 'simple', 'data' => '{"body":"Keep"}'];
+        DB::table('news_template_data')->insert($payload);
+
+        try {
+            $this->artisan('migrate:rollback')->run();
+            $this->fail('Expected SQLite to reject dropping a column used by an index.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('news_template_index', $exception->getMessage());
+            $this->assertTrue(Schema::hasColumn('news', 'template'));
+            $this->assertTrue(Schema::hasIndex('news', ['template']));
+            $this->assertSame('simple', DB::table('news')->value('template'));
+            $this->assertTrue(Schema::hasTable('news_template_data'));
+            $this->assertDatabaseHas('news_template_data', $payload);
+        }
+    }
+
+    #[Test]
     public function both_generated_migrations_roll_back_only_the_structure_they_created(): void
     {
         Schema::create('legacy_articles', function (Blueprint $table): void {

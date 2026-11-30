@@ -8,9 +8,12 @@ use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplateStorage;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +84,7 @@ final class TemplateEditorTest extends TestCase
     #[Test]
     public function a_template_without_form_fields_can_be_selected_without_storing_an_empty_payload(): void
     {
-        $this->replaceSimpleSchema(static fn (): array => []);
+        $this->replaceTemplateSchema(static fn (): array => []);
 
         Livewire::test(CreateArticle::class)
             ->set('data.title', 'Article')
@@ -251,11 +254,117 @@ final class TemplateEditorTest extends TestCase
     }
 
     #[Test]
+    public function a_bundled_first_selection_preserves_an_unsubmitted_nested_sibling(): void
+    {
+        $this->replaceTemplateSchema(static fn (): array => [
+            TextInput::make('meta.title'),
+            TextInput::make('meta.description'),
+        ]);
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Article']), 'hero', [
+            'hero' => ['headline' => 'Hero'],
+            'simple' => ['meta' => ['title' => 'Original', 'description' => 'Keep']],
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['templateEditor']['active'] = 'simple';
+        $data['templateEditor']['drafts']['simple'] = ['meta' => ['title' => 'Edited']];
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('simple', $article->fresh()->template);
+        $this->assertSame(['meta' => ['title' => 'Edited', 'description' => 'Keep']], $storage->read($article, 'simple'));
+    }
+
+    #[Test]
+    public function a_bundled_first_selection_merges_nested_fields_and_replaces_whole_values(): void
+    {
+        $this->replaceTemplateSchema(static fn (): array => [
+            Group::make([
+                TextInput::make('title'),
+                TextInput::make('description'),
+                TextInput::make('subtitle'),
+            ])->statePath('meta'),
+            TextInput::make('meta.summary'),
+            RichEditor::make('body'),
+            KeyValue::make('attributes'),
+            TagsInput::make('tags'),
+        ]);
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Article']), 'hero', [
+            'hero' => ['headline' => 'Hero'],
+            'simple' => [
+                'meta' => ['title' => 'Original', 'description' => 'Keep', 'subtitle' => 'Clear', 'summary' => 'Erase'],
+                'body' => '<p>Original</p><p>Remove</p>',
+                'attributes' => ['keep' => 'Before', 'remove' => 'Remove'],
+                'tags' => ['Before', 'Remove'],
+            ],
+        ]);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+        $data = $page->get('data');
+        $data['templateEditor']['active'] = 'simple';
+        $data['templateEditor']['drafts']['simple'] = [
+            'meta' => ['title' => 'Edited', 'subtitle' => null, 'summary' => ''],
+            'body' => $this->richText('Edited body'),
+            'attributes' => [],
+            'tags' => ['After'],
+        ];
+
+        $page->update([['method' => 'save', 'params' => []]], ['data' => $data])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('simple', $article->fresh()->template);
+        $saved = $storage->read($article, 'simple');
+        $this->assertSame(['title' => 'Edited', 'description' => 'Keep', 'subtitle' => null, 'summary' => null], $saved['meta']);
+        $this->assertSame('<p>Edited body</p>', $saved['body']);
+        $this->assertSame([], $saved['attributes']);
+        $this->assertSame(['After'], $saved['tags']);
+    }
+
+    #[Test]
+    public function an_unchecked_consent_only_blocks_saving_when_its_template_is_active(): void
+    {
+        $this->replaceTemplateSchema(static fn (): array => [
+            TextInput::make('headline')->required(),
+            Checkbox::make('consent')->rules(['accepted']),
+        ], key: 'hero');
+
+        Livewire::test(CreateArticle::class)
+            ->set('data.title', 'Article')
+            ->set('data.templateEditor.active', 'hero')
+            ->assertSet('data.templateEditor.drafts.hero.consent', false)
+            ->set('data.templateEditor.active', 'simple')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $article = Article::query()->sole();
+        $this->assertSame('simple', $article->template);
+
+        $page = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
+            ->set('data.templateEditor.active', 'hero')
+            ->set('data.templateEditor.drafts.hero.headline', 'Hero')
+            ->call('save')
+            ->assertHasFormErrors(['templateEditor.drafts.hero.consent' => 'accepted']);
+        $this->assertSame('simple', $article->fresh()->template);
+
+        $page->set('data.templateEditor.drafts.hero.consent', true)
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('hero', $article->fresh()->template);
+        $this->assertSame(['headline' => 'Hero', 'consent' => true], app(TemplateStorage::class)->read($article, 'hero'));
+    }
+
+    #[Test]
     public function inactive_drafts_allow_empty_required_rich_text_but_validate_supplied_arrays(): void
     {
-        $this->replaceSimpleSchema(static fn (): array => [
+        $this->replaceTemplateSchema(static fn (): array => [
             RichEditor::make('body')->required(),
             KeyValue::make('meta')->rules(['required_array_keys:title']),
+            TextInput::make('approval')->rules(['accepted']),
+            TagsInput::make('confirmations')->nestedRecursiveRules(['accepted']),
         ]);
         $emptyDocument = ['type' => 'doc', 'content' => [['type' => 'paragraph']]];
         $page = Livewire::test(CreateArticle::class)
@@ -263,14 +372,22 @@ final class TemplateEditorTest extends TestCase
             ->set('data.templateEditor.active', 'simple')
             ->set('data.templateEditor.drafts.simple.body', $emptyDocument)
             ->set('data.templateEditor.drafts.simple.meta', ['description' => 'Missing title'])
+            ->set('data.templateEditor.drafts.simple.approval', 'no')
+            ->set('data.templateEditor.drafts.simple.confirmations', ['', 'no'])
             ->set('data.templateEditor.active', 'hero')
             ->set('data.templateEditor.drafts.hero.headline', 'Hero');
 
         $page->call('create')
-            ->assertHasFormErrors(['templateEditor.drafts.simple.meta' => 'required_array_keys'])
-            ->assertHasNoFormErrors(['templateEditor.drafts.simple.body']);
+            ->assertHasFormErrors([
+                'templateEditor.drafts.simple.meta' => 'required_array_keys',
+                'templateEditor.drafts.simple.approval' => 'accepted',
+                'templateEditor.drafts.simple.confirmations.1' => 'accepted',
+            ])
+            ->assertHasNoFormErrors(['templateEditor.drafts.simple.body', 'templateEditor.drafts.simple.confirmations.0']);
 
         $page->set('data.templateEditor.drafts.simple.meta', ['title' => 'Title'])
+            ->set('data.templateEditor.drafts.simple.approval', '')
+            ->set('data.templateEditor.drafts.simple.confirmations', ['yes'])
             ->set('data.templateEditor.active', 'simple')
             ->call('create')
             ->assertHasFormErrors(['templateEditor.drafts.simple.body']);
@@ -281,7 +398,12 @@ final class TemplateEditorTest extends TestCase
 
         $article = Article::query()->sole();
         $this->assertSame('hero', $article->template);
-        $this->assertSame(['body' => '<p></p>', 'meta' => ['title' => 'Title']], app(TemplateStorage::class)->read($article, 'simple'));
+        $this->assertSame([
+            'body' => '<p></p>',
+            'meta' => ['title' => 'Title'],
+            'approval' => null,
+            'confirmations' => ['yes'],
+        ], app(TemplateStorage::class)->read($article, 'simple'));
     }
 
     #[Test]
@@ -290,7 +412,7 @@ final class TemplateEditorTest extends TestCase
         $storage = app(TemplateStorage::class);
         $original = ['legacy' => 'Keep'];
         $article = $storage->save(new Article(['title' => 'Article']), 'simple', ['simple' => $original]);
-        $this->replaceSimpleSchema(static fn (): array => [RichEditor::make('body')->required()], available: false);
+        $this->replaceTemplateSchema(static fn (): array => [RichEditor::make('body')->required()], available: false);
 
         Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
             ->assertSet('data.templateEditor.active', 'simple')
@@ -334,7 +456,7 @@ final class TemplateEditorTest extends TestCase
     #[Test]
     public function edit_formats_stored_fields_once_and_preserves_an_unchanged_payload(): void
     {
-        $this->replaceSimpleSchema(static fn (): array => [
+        $this->replaceTemplateSchema(static fn (): array => [
             TextInput::make('price')
                 ->formatStateUsing(static fn (int $state): string => (string) ($state / 100))
                 ->dehydrateStateUsing(static fn ($state): int => (int) ($state * 100)),
@@ -499,16 +621,16 @@ final class TemplateEditorTest extends TestCase
         $this->assertModelMissing($article);
     }
 
-    private function replaceSimpleSchema(callable $schema, bool $available = true): void
+    private function replaceTemplateSchema(callable $schema, bool $available = true, string $key = 'simple'): void
     {
         $templates = app(TemplateRegistry::class)->all();
-        $simple = $templates['simple'];
-        $templates['simple'] = new TemplateDefinition(
-            $simple->key,
-            $simple->label,
-            $simple->icon,
-            $simple->color,
-            $simple->dataClass,
+        $original = $templates[$key];
+        $templates[$key] = new TemplateDefinition(
+            $original->key,
+            $original->label,
+            $original->icon,
+            $original->color,
+            $original->dataClass,
             $schema,
         );
         $this->app->instance(TemplateRegistry::class, new TemplateRegistry(

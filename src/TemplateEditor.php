@@ -191,7 +191,9 @@ final class TemplateEditor extends Group
         $loaded = $draft->getRawState();
         $baseline[$slot] = self::digest($loaded);
         $this->setBaseline($baseline);
-        $draft->rawState($draft->isDisabled() ? $loaded : $entered + $loaded);
+        if (! $draft->isDisabled()) {
+            $draft->restoreInput($entered);
+        }
     }
 
     private function baseline(): array

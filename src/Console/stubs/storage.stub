@@ -20,30 +20,36 @@ return new class extends Migration
 
     public function up(): void
     {
-        $connection = DB::connection($this->getConnection());
-        $create = function (): void {
+        $this->runAtomicallyOnSqlite(function (): void {
             if (self::ADDS_ACTIVE_KEY) {
                 Schema::connection($this->getConnection())->table(self::OWNER_TABLE, TemplateStorageSchema::addActiveKey(...));
             }
 
             TemplateStorageSchema::create(self::TABLE, self::OWNER_TABLE, self::OWNER_KEY, $this->getConnection());
-        };
-
-        // Laravel's SQLite migrator does not wrap DDL in a transaction.
-        if ($connection->getDriverName() === 'sqlite') {
-            $connection->transaction($create);
-        } else {
-            $create();
-        }
+        });
     }
 
     public function down(): void
     {
-        $schema = Schema::connection($this->getConnection());
-        $schema->drop(self::TABLE);
+        $this->runAtomicallyOnSqlite(function (): void {
+            $schema = Schema::connection($this->getConnection());
+            $schema->drop(self::TABLE);
 
-        if (self::ADDS_ACTIVE_KEY) {
-            $schema->table(self::OWNER_TABLE, fn (Blueprint $table) => $table->dropColumn(TemplateStorageSchema::ACTIVE_KEY));
+            if (self::ADDS_ACTIVE_KEY) {
+                $schema->table(self::OWNER_TABLE, fn (Blueprint $table) => $table->dropColumn(TemplateStorageSchema::ACTIVE_KEY));
+            }
+        });
+    }
+
+    private function runAtomicallyOnSqlite(Closure $operation): void
+    {
+        $connection = DB::connection($this->getConnection());
+
+        // Laravel's SQLite migrator does not wrap DDL in a transaction.
+        if ($connection->getDriverName() === 'sqlite') {
+            $connection->transaction($operation);
+        } else {
+            $operation();
         }
     }
 };
