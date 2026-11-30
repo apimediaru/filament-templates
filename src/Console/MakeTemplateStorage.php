@@ -40,6 +40,12 @@ final class MakeTemplateStorage extends Command implements PromptsForMissingInpu
         }
 
         $model = new $class;
+        if (! in_array($model->getKeyType(), ['int', 'integer'], true)) {
+            $this->error('Template storage requires an integer owner key.');
+
+            return self::FAILURE;
+        }
+
         $ownerTable = $model->getTable();
         $ownerKey = $model->getKeyName();
         $table = $model instanceof TemplateOwner
@@ -61,7 +67,7 @@ final class MakeTemplateStorage extends Command implements PromptsForMissingInpu
         $lastTimestamp = '';
         foreach ($filesystem->glob("{$directory}/*_*.php") ?: [] as $existingMigration) {
             $filename = basename($existingMigration);
-            if (str_ends_with($filename, "_{$migration}")) {
+            if (str_ends_with($filename, "_{$migration}") || str_ends_with($filename, "_create_{$table}.php")) {
                 $this->error("A migration for [{$table}] already exists.");
 
                 return self::FAILURE;

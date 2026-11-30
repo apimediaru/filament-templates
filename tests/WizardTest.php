@@ -30,6 +30,7 @@ final class WizardTest extends TestCase
         $app['config']->set([
             'database.default' => 'sqlite',
             'database.connections.sqlite.database' => ':memory:',
+            'database.connections.sqlite.url' => null,
         ]);
     }
 
@@ -106,6 +107,20 @@ final class WizardTest extends TestCase
 
         $this->assertSame([$path], File::glob($directory.'/*.php'));
         $this->assertSame('<?php // Custom migration', File::get($path));
+    }
+
+    #[Test]
+    public function the_storage_wizard_recognizes_the_workbench_migration_naming_convention(): void
+    {
+        $directory = database_path('migrations');
+        File::ensureDirectoryExists($directory);
+        $path = $directory.'/2026_01_01_000000_create_news_template_data.php';
+        File::put($path, '<?php // Existing migration');
+
+        $this->artisan('make:template-storage', ['model' => News::class, '--no-interaction' => true])
+            ->expectsOutputToContain('already exists')
+            ->assertFailed();
+        $this->assertSame([$path], File::glob($directory.'/*.php'));
     }
 
     #[Test]
