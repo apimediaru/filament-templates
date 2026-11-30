@@ -11,6 +11,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
@@ -29,8 +30,10 @@ use Workbench\App\Filament\ArticleResource\ListArticles;
 use Workbench\App\Filament\ArticleResource\ViewArticle;
 use Workbench\App\Filament\LandingPageResource\ArticlesRelationManager;
 use Workbench\App\Filament\LandingPageResource\EditLandingPage;
+use Workbench\App\Filament\NewsResource\ListNews;
 use Workbench\App\Models\Article;
 use Workbench\App\Models\LandingPage;
+use Workbench\App\Models\News;
 
 final class TemplateEditorTest extends TestCase
 {
@@ -577,6 +580,34 @@ final class TemplateEditorTest extends TestCase
             ->assertHasNoActionErrors();
         $this->assertModelMissing($article);
         $this->assertNull($storage->read($article, 'simple'));
+    }
+
+    #[Test]
+    public function news_is_reachable_and_uses_its_registered_templates_in_both_actions(): void
+    {
+        $this->get('/admin/articles')->assertOk()->assertSee('/admin/news');
+        $this->get('/admin/news')->assertOk()->assertSee('Создать новость');
+
+        $page = Livewire::test(ListNews::class);
+        $page->mountAction('create')
+            ->assertFormFieldExists('templateEditor.active', static fn (Select $field): bool => array_keys($field->getOptions()) === ['', 'simple'])
+            ->fillForm(['title' => 'Новость', 'templateEditor.active' => 'simple'])
+            ->fillForm(['templateEditor.drafts.simple.body' => $this->richText('Событие')])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $news = News::query()->sole();
+        $this->getJson('/api/news/'.$news->getKey())->assertOk()
+            ->assertJsonPath('data.body', '<p>Событие</p>');
+
+        $page->mountAction(TestAction::make('edit')->table($news))
+            ->assertSchemaStateSet(['templateEditor.active' => 'simple'])
+            ->fillForm(['templateEditor.active' => ''])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $this->getJson('/api/news/'.$news->getKey())->assertOk()
+            ->assertJsonPath('template', null)->assertJsonPath('data', null);
     }
 
     #[Test]

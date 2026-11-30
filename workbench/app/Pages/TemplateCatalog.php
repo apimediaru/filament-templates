@@ -2,49 +2,53 @@
 
 namespace Workbench\App\Pages;
 
-use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
-use Filament\Forms\Components\Select;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Flex;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Str;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Workbench\App\Filament\TemplateBadgeColumn;
 use Workbench\App\Providers\WorkbenchServiceProvider;
 
-final class TemplateCatalog extends Page
+final class TemplateCatalog extends Page implements HasTable
 {
+    use InteractsWithTable;
+
     protected static ?string $slug = 'templates';
 
     protected static ?string $title = 'Шаблоны моделей';
 
-    public array $selection = [];
+    protected ?string $subheading = 'Доступные шаблоны задаются в коде проекта. Откройте модель, чтобы выбрать шаблон для конкретной записи или оставить её без шаблона.';
 
     public function content(Schema $schema): Schema
     {
-        $registry = app(TemplateRegistry::class);
-        $sections = [];
-        foreach (WorkbenchServiceProvider::MODELS as $model => $label) {
-            $templates = $registry->forModel($model);
-            $options = array_map(static fn (TemplateDefinition $template): string => $template->label, $templates);
-            $badges = array_map(
-                static fn (TemplateDefinition $template): Text => Text::make($template->label)
-                    ->badge()
-                    ->icon($template->icon)
-                    ->color($template->color),
-                $templates,
-            );
+        return $schema->components([EmbeddedTable::make()]);
+    }
 
-            $sections[] = Section::make($label)->schema([
-                Select::make(Str::snake(class_basename($model)))
-                    ->label('Шаблон')
-                    ->placeholder('Выберите шаблон')
-                    ->options($options),
-                Flex::make(array_values($badges)),
-            ]);
-        }
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(static function (TemplateRegistry $registry): array {
+                $rows = [];
+                foreach (WorkbenchServiceProvider::MODELS as $model => $label) {
+                    $resource = Filament::getModelResource($model);
+                    $rows[class_basename($model)] = [
+                        'label' => $label,
+                        'url' => $resource ? $resource::getUrl() : null,
+                        'templates' => array_keys($registry->forModel($model)),
+                    ];
+                }
 
-        return $schema->statePath('selection')->components($sections);
+                return $rows;
+            })
+            ->columns([
+                TextColumn::make('label')->label('Модель')->color('primary')->url(static fn (array $record): ?string => $record['url']),
+                TemplateBadgeColumn::make('templates')->label('Доступные шаблоны')->placeholder('Нет доступных шаблонов'),
+            ])
+            ->paginated(false);
     }
 }

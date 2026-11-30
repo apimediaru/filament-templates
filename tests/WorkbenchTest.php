@@ -18,13 +18,21 @@ final class WorkbenchTest extends TestCase
     {
         $response = $this->get('/admin/templates')->assertOk();
         $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR, 'UTF-8');
-        $article = $document->querySelector('[id="content.article"]');
-        $landing = $document->querySelector('[id="content.landing_page"]');
+        $rows = [];
+        foreach ($document->querySelectorAll('tbody tr') as $row) {
+            $link = $row->querySelector('a');
+            $templates = [];
+            foreach ($row->querySelectorAll('.fi-badge') as $badge) {
+                $templates[] = trim($badge->textContent);
+            }
+            $rows[trim($link->textContent)] = [parse_url($link->getAttribute('href'), PHP_URL_PATH), $templates];
+        }
 
-        $this->assertSame('Обычный текст', trim($article?->querySelector('option[value="simple"]')?->textContent ?? ''));
-        $this->assertSame('Главный экран', trim($article?->querySelector('option[value="hero"]')?->textContent ?? ''));
-        $this->assertSame('Главный экран', trim($landing?->querySelector('option[value="hero"]')?->textContent ?? ''));
-        $this->assertNull($landing->querySelector('option[value="simple"]'));
+        $this->assertSame([
+            'Статья' => ['/admin/articles', ['Обычный текст', 'Главный экран']],
+            'Посадочная страница' => ['/admin/landing-pages', ['Главный экран']],
+            'Новости' => ['/admin/news', ['Обычный текст']],
+        ], $rows);
         $this->assertSame(2, $document->querySelectorAll('.fi-badge.fi-color-info svg')->length);
         $this->assertSame(2, $document->querySelectorAll('.fi-badge.fi-color-success svg')->length);
     }
