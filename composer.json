@@ -8,5 +8,38 @@
         "laravel/framework": "^13.0",
         "filament/filament": "^5.0",
         "spatie/laravel-data": "^4.20"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.29",
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ApiMedia\\Templates\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ApiMedia\\Templates\\Tests\\": "tests/",
+            "Workbench\\App\\": "workbench/app/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ApiMedia\\Templates\\TemplatesServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "pint --test"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
     }
 }

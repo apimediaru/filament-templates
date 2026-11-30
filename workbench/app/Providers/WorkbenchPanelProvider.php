@@ -1,0 +1,22 @@
+<?php
+
+namespace Workbench\App\Providers;
+
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Workbench\App\Pages\TemplateCatalog;
+
+final class WorkbenchPanelProvider extends PanelProvider
+{
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->default()
+            ->id('workbench')
+            ->path('admin')
+            ->brandName('Filament Templates Workbench')
+            ->pages([TemplateCatalog::class])
+            ->middleware(['web', DispatchServingFilamentEvent::class]);
+    }
+}

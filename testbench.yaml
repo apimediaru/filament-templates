@@ -1,0 +1,12 @@
+laravel: '@testbench'
+
+providers:
+  - ApiMedia\Templates\TemplatesServiceProvider
+  - Workbench\App\Providers\WorkbenchServiceProvider
+  - Workbench\App\Providers\WorkbenchPanelProvider
+
+workbench:
+  start: /admin/templates
+  install: true
+  build:
+    - filament-assets
