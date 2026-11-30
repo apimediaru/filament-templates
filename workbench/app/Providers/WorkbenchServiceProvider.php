@@ -20,12 +20,14 @@ use Workbench\App\Data\HeroData;
 use Workbench\App\Data\SimpleData;
 use Workbench\App\Models\Article;
 use Workbench\App\Models\LandingPage;
+use Workbench\App\Models\News;
 
 final class WorkbenchServiceProvider extends ServiceProvider
 {
     public const MODELS = [
         Article::class => 'Статья',
         LandingPage::class => 'Посадочная страница',
+        News::class => 'Новости',
     ];
 
     public function register(): void
@@ -71,7 +73,10 @@ final class WorkbenchServiceProvider extends ServiceProvider
             return new TemplateRegistry(
                 definitions: $definitions,
                 defaults: array_map(static fn (TemplateDefinition $template): string => $template->key, $definitions),
-                overrides: [LandingPage::class => [$hero->key]],
+                overrides: [
+                    LandingPage::class => [$hero->key],
+                    News::class => [$simple->key],
+                ],
             );
         });
     }
@@ -85,6 +90,12 @@ final class WorkbenchServiceProvider extends ServiceProvider
             $article->title,
             ...$storage->published($article),
         ))->middleware(SubstituteBindings::class);
+
+        Route::get('/api/news/{news}', static fn (News $news, TemplateStorage $storage): array => [
+            'id' => $news->getKey(),
+            'title' => $news->title,
+            ...$storage->published($news),
+        ])->middleware(SubstituteBindings::class);
 
         if ($this->app->runningInConsole()) {
             Artisan::command('workbench:templates', function (TemplateRegistry $registry) use ($templateKeys): void {

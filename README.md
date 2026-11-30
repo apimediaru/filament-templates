@@ -15,9 +15,27 @@
 
 ## Workbench
 
-В devstack стартера откройте раздел «Workbench шаблонов» в README стартера. Витрина использует собственные модели `Article` и `LandingPage`. В разделе «Статьи» доступны полные формы создания, редактирования и просмотра. В разделе «Посадочные страницы» доступен только шаблон «Главный экран». На странице редактирования посадочной страницы менеджер «Статьи» открывает модальные формы связанных статей с обоими шаблонами. JSON по `GET /api/templates` и команда Testbench `workbench:templates` показывают доступные моделям ключи.
+В devstack стартера откройте раздел «Workbench шаблонов» в README стартера. Витрина использует модели `Article`, `LandingPage` и `News`. В разделе «Статьи» доступны полные формы создания, редактирования и просмотра. В разделе «Посадочные страницы» доступен только шаблон «Главный экран». На странице редактирования посадочной страницы менеджер «Статьи» открывает модальные формы связанных статей с обоими шаблонами. JSON по `GET /api/templates` и команда Testbench `workbench:templates` показывают доступные моделям ключи.
 
 Проверки пакета запускаются командами `composer test`, `composer lint`, `composer analyse` и `composer validate --strict` из каталога пакета внутри Docker.
+
+### Новости без панели администрирования
+
+Для новостей провайдер явно задаёт список в `overrides`: `News::class => [$simple->key]`. Чтобы разрешить «Главный экран», добавьте `$hero->key` в этот список. Пустой список отключает новый выбор. Форма для настройки списка не нужна. Из консольной команды, импортера или Laravel Tinker можно вызвать тот же пакетный API:
+
+```php
+use ApiMedia\Templates\TemplateRegistry;
+use ApiMedia\Templates\TemplateStorage;
+use Workbench\App\Models\News;
+
+$available = app(TemplateRegistry::class)->forModel(News::class);
+$storage = app(TemplateStorage::class);
+$news = $storage->save(new News(['title' => 'Открытие выставки']), 'simple', [
+    'simple' => ['body' => 'Выставка откроется в субботу.'],
+]);
+```
+
+Ответ доступен по `GET /api/news/{id}`. Попытка назначить новости `hero` через `TemplateStorage::save()` вызовет `InvalidArgumentException`. Наборы всех моделей можно посмотреть через `GET /api/templates` или команду `workbench:templates`.
 
 ## Хранение
 

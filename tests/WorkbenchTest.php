@@ -25,7 +25,7 @@ final class WorkbenchTest extends TestCase
         $this->assertSame('Главный экран', trim($article?->querySelector('option[value="hero"]')?->textContent ?? ''));
         $this->assertSame('Главный экран', trim($landing?->querySelector('option[value="hero"]')?->textContent ?? ''));
         $this->assertNull($landing->querySelector('option[value="simple"]'));
-        $this->assertSame(1, $document->querySelectorAll('.fi-badge.fi-color-info svg')->length);
+        $this->assertSame(2, $document->querySelectorAll('.fi-badge.fi-color-info svg')->length);
         $this->assertSame(2, $document->querySelectorAll('.fi-badge.fi-color-success svg')->length);
     }
 
@@ -37,6 +37,7 @@ final class WorkbenchTest extends TestCase
             ->assertExactJson([
                 'Article' => ['simple', 'hero'],
                 'LandingPage' => ['hero'],
+                'News' => ['simple'],
             ]);
     }
 
@@ -44,7 +45,7 @@ final class WorkbenchTest extends TestCase
     public function the_console_command_reads_the_model_sets(): void
     {
         $this->artisan('workbench:templates')
-            ->expectsOutput('{"Article":["simple","hero"],"LandingPage":["hero"]}')
+            ->expectsOutput('{"Article":["simple","hero"],"LandingPage":["hero"],"News":["simple"]}')
             ->assertSuccessful();
     }
 }

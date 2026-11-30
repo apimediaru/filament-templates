@@ -17,6 +17,7 @@ use RuntimeException;
 use Workbench\App\Data\SimpleData;
 use Workbench\App\Models\Article;
 use Workbench\App\Models\LandingPage;
+use Workbench\App\Models\News;
 
 final class OwnerStorageTest extends TestCase
 {
@@ -32,6 +33,25 @@ final class OwnerStorageTest extends TestCase
         if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
             throw new RuntimeException('Owner storage tests require a dedicated database ending in _test.');
         }
+    }
+
+    #[Test]
+    public function news_can_be_published_from_code_only_with_its_registered_templates(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $news = $storage->save(new News(['title' => 'Объявление']), 'simple', [
+            'simple' => ['body' => 'Текст новости'],
+        ]);
+
+        $this->getJson('/api/news/'.$news->getKey())->assertOk()->assertExactJson([
+            'id' => $news->getKey(),
+            'title' => 'Объявление',
+            'template' => 'simple',
+            'data' => ['body' => 'Текст новости', 'template' => 'simple'],
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $storage->save($news, 'hero', ['hero' => ['headline' => 'Заголовок']]);
     }
 
     #[Test]
