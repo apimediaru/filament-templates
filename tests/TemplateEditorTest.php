@@ -189,7 +189,7 @@ final class TemplateEditorTest extends TestCase
 
         $page->set('data.templateEditor.active', 'simple')
             ->assertSet('data.templateEditor.drafts.simple.body.content.0.content.0.text', 'Unsaved revision')
-            ->set('data.templateEditor.active', null)
+            ->set('data.templateEditor.active', '')
             ->call('save')
             ->assertHasNoFormErrors();
         $this->assertNull($article->fresh()->template);

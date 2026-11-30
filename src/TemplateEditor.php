@@ -110,13 +110,14 @@ final class TemplateEditor extends Group
             $options[$unavailable] = e($unavailable);
         }
 
+        $emptyLabel = 'Без шаблона';
         $fields = [
             Select::make('active')
                 ->label('Шаблон')
                 ->native(false)
                 ->allowHtml()
-                ->options($options)
-                ->placeholder('Без шаблона')
+                ->options(['' => $emptyLabel] + $options)
+                ->placeholder($emptyLabel)
                 ->live()
                 ->afterStateUpdated(fn (mixed $state) => $this->loadDraft($state)),
         ];
