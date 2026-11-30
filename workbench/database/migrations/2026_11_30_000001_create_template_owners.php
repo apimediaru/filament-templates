@@ -18,7 +18,7 @@ return new class extends Migration
 
         Schema::create('landing_pages', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('parent_id')->nullable()->constrained('landing_pages')->cascadeOnDelete();
+            $table->foreignId('parent_id')->nullable()->index()->constrained('landing_pages')->cascadeOnDelete();
             $table->string('title');
             TemplateStorageSchema::addActiveKey($table);
             $table->timestamps();
