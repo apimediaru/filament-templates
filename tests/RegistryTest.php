@@ -56,6 +56,18 @@ final class RegistryTest extends TestCase
     }
 
     #[Test]
+    public function blank_keys_cannot_collide_with_the_empty_template_choice(): void
+    {
+        $definition = new TemplateDefinition('', 'Empty', 'heroicon-o-document', 'info', SimpleData::class,
+            static fn (): array => []);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Template keys must not be blank.');
+
+        new TemplateRegistry([$definition], ['']);
+    }
+
+    #[Test]
     public function duplicate_keys_fail_during_registration(): void
     {
         $simple = new TemplateDefinition('simple', 'Simple', 'heroicon-o-document-text', 'info', SimpleData::class,

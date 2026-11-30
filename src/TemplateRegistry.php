@@ -28,6 +28,10 @@ final readonly class TemplateRegistry
     ) {
         $indexed = [];
         foreach ($definitions as $definition) {
+            if (blank($definition->key)) {
+                throw new InvalidArgumentException('Template keys must not be blank.');
+            }
+
             if (isset($indexed[$definition->key])) {
                 throw new InvalidArgumentException("Duplicate template key [{$definition->key}].");
             }
