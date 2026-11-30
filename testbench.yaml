@@ -1,12 +1,21 @@
 laravel: '@testbench'
 
+env:
+  - DB_FOREIGN_KEYS=true
+
 providers:
   - ApiMedia\Templates\TemplatesServiceProvider
   - Workbench\App\Providers\WorkbenchServiceProvider
   - Workbench\App\Providers\WorkbenchPanelProvider
 
+migrations:
+  - workbench/database/migrations
+
 workbench:
   start: /admin/templates
   install: true
   build:
+    - create-sqlite-db
+    - migrate:
+        --database: sqlite
     - filament-assets

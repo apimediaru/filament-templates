@@ -2,6 +2,15 @@
 
 namespace Workbench\App\Models;
 
+use ApiMedia\Templates\TemplateOwner;
 use Illuminate\Database\Eloquent\Model;
 
-final class Article extends Model {}
+final class Article extends Model implements TemplateOwner
+{
+    protected $fillable = ['title'];
+
+    public function templateStorageTable(): string
+    {
+        return 'article_template_data';
+    }
+}

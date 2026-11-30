@@ -1,0 +1,79 @@
+<?php
+
+namespace ApiMedia\Templates;
+
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use RuntimeException;
+
+final readonly class TemplateStorage
+{
+    public function __construct(private TemplateRegistry $registry) {}
+
+    /** @return array<array-key, mixed>|null */
+    public function read(Model&TemplateOwner $owner, string $key): ?array
+    {
+        if (! $owner->exists) {
+            return null;
+        }
+
+        $data = $owner->getConnection()->table($owner->templateStorageTable())
+            ->where(TemplateStorageSchema::OWNER_KEY, $owner->getKey())
+            ->where(TemplateStorageSchema::TEMPLATE_KEY, $key)
+            ->value(TemplateStorageSchema::DATA);
+
+        return $data === null ? null : json_decode($data, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @template TOwner of Model&TemplateOwner
+     *
+     * @param  TOwner  $owner
+     * @param  array<string, array<array-key, mixed>>  $changed
+     * @return TOwner
+     */
+    public function save(Model&TemplateOwner $owner, ?string $activeKey, array $changed = []): Model&TemplateOwner
+    {
+        $available = $this->registry->forModel($owner::class);
+        $keys = array_keys($changed);
+        if ($activeKey !== null && (! $owner->exists || $activeKey !== $owner->getRawOriginal(TemplateStorageSchema::ACTIVE_KEY))) {
+            $keys[] = $activeKey;
+        }
+
+        foreach ($keys as $key) {
+            if (! isset($available[$key])) {
+                throw new InvalidArgumentException("Template [{$key}] is unavailable for [".$owner::class.'].');
+            }
+        }
+
+        // Keep the caller's dirty attributes and identity intact if the transaction rolls back.
+        $record = clone $owner;
+        $connection = $record->getConnection();
+
+        return $connection->transaction(function () use ($connection, $record, $activeKey, $changed) {
+            $record->setAttribute(TemplateStorageSchema::ACTIVE_KEY, $activeKey);
+            if (! $record->save()) {
+                throw new RuntimeException('The template owner could not be saved.');
+            }
+
+            $rows = [];
+            foreach ($changed as $key => $data) {
+                $rows[] = [
+                    TemplateStorageSchema::OWNER_KEY => $record->getKey(),
+                    TemplateStorageSchema::TEMPLATE_KEY => $key,
+                    TemplateStorageSchema::DATA => json_encode($data, JSON_THROW_ON_ERROR),
+                ];
+            }
+
+            if ($rows !== []) {
+                $connection->table($record->templateStorageTable())->upsert(
+                    $rows,
+                    [TemplateStorageSchema::OWNER_KEY, TemplateStorageSchema::TEMPLATE_KEY],
+                    [TemplateStorageSchema::DATA],
+                );
+            }
+
+            return $record;
+        });
+    }
+}
