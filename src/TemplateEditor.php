@@ -22,6 +22,8 @@ final class TemplateEditor extends Group
 
     private string|Closure|null $defaultTemplate = null;
 
+    private bool $hasInlineSelector = true;
+
     public function defaultTemplate(string|Closure|null $key): static
     {
         $this->defaultTemplate = $key;
@@ -87,7 +89,45 @@ final class TemplateEditor extends Group
         return parent::toEmbeddedHtml();
     }
 
-    private function editorSchema(): array
+    /** Place the returned field in another section of the same form, alongside this editor. */
+    public function separateSelector(): Select
+    {
+        $this->hasInlineSelector = false;
+
+        return $this->selector($this->getStatePath(isAbsolute: false).'.active')
+            // The editor initializes the shared state for both new and existing records.
+            ->default(static fn (Select $component): mixed => $component->getRawState());
+    }
+
+    private function selector(string $path): Select
+    {
+        return Select::make($path)
+            ->label('Шаблон')
+            ->native(false)
+            ->allowHtml()
+            ->options(fn (): array => $this->selectorOptions())
+            ->placeholder('Без шаблона')
+            ->live()
+            ->afterStateUpdated(fn (mixed $state) => $this->loadDraft($state));
+    }
+
+    private function selectorOptions(): array
+    {
+        [$templates, $unavailable] = $this->editorTemplates();
+
+        $options = array_map(static function (TemplateDefinition $template): string {
+            $icon = generate_icon_html($template->icon, size: IconSize::Small);
+
+            return '<span style="display:inline-flex;align-items:center;gap:.5rem">'.$icon?->toHtml().e($template->label).'</span>';
+        }, $templates);
+        if ($unavailable !== null && ! isset($options[$unavailable])) {
+            $options[$unavailable] = e($unavailable);
+        }
+
+        return ['' => 'Без шаблона'] + $options;
+    }
+
+    private function editorTemplates(): array
     {
         $registry = app(TemplateRegistry::class);
         $templates = $registry->forModel($this->getModel());
@@ -101,26 +141,13 @@ final class TemplateEditor extends Group
             }
         }
 
-        $options = array_map(static function (TemplateDefinition $template): string {
-            $icon = generate_icon_html($template->icon, size: IconSize::Small);
+        return [$templates, $unavailable];
+    }
 
-            return '<span style="display:inline-flex;align-items:center;gap:.5rem">'.$icon?->toHtml().e($template->label).'</span>';
-        }, $templates);
-        if ($unavailable !== null && ! isset($options[$unavailable])) {
-            $options[$unavailable] = e($unavailable);
-        }
-
-        $emptyLabel = 'Без шаблона';
-        $fields = [
-            Select::make('active')
-                ->label('Шаблон')
-                ->native(false)
-                ->allowHtml()
-                ->options(['' => $emptyLabel] + $options)
-                ->placeholder($emptyLabel)
-                ->live()
-                ->afterStateUpdated(fn (mixed $state) => $this->loadDraft($state)),
-        ];
+    private function editorSchema(): array
+    {
+        [$templates, $unavailable] = $this->editorTemplates();
+        $fields = $this->hasInlineSelector ? [$this->selector('active')] : [];
 
         foreach ($templates as $template) {
             $key = $template->key;
