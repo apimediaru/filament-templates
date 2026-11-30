@@ -1,0 +1,14 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+
+parameters:
+    level: 5
+    configDirectories:
+        - %currentWorkingDirectory%/workbench/config
+    paths:
+        - src
+        - workbench/app
+        - workbench/config
+        - workbench/database/migrations
+    tmpDir: .phpunit.cache/phpstan

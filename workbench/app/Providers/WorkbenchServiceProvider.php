@@ -30,11 +30,12 @@ final class WorkbenchServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/templates-workbench.php', 'workbench');
+
         $this->app['config']->set([
             'typescript-transformer.auto_discover_types' => [dirname(__DIR__)],
             'typescript-transformer.output_file' => dirname(__DIR__, 3).'/.phpunit.cache/templates-types/article.d.ts',
             'typescript-transformer.transformers' => [DataTypeScriptTransformer::class],
-            'workbench.gallery_template' => env('WORKBENCH_GALLERY_TEMPLATE', false),
         ]);
 
         $this->app->singleton(TemplateRegistry::class, static function (): TemplateRegistry {

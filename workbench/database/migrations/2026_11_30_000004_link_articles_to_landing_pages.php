@@ -16,6 +16,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('articles', function (Blueprint $table): void {
+            $table->dropIndex(['landing_page_id']);
             $table->dropConstrainedForeignId('landing_page_id');
         });
     }

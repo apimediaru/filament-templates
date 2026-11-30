@@ -95,7 +95,7 @@ final class TemplateEditor extends Group
         if (($original = $this->originalKey()) !== null && ! isset($options[$original])) {
             $unavailable = $original;
             $definition = $registry->all()[$original] ?? null;
-            $options[$original] = $definition?->label ?? $original;
+            $options[$original] = $definition->label ?? $original;
             if ($definition !== null) {
                 $templates[$original] = $definition;
             }
@@ -223,7 +223,9 @@ final class TemplateEditor extends Group
 
     private function draft(string $key): ?TemplateDraftSchema
     {
-        return $this->getChildSchema()->getComponent('template-'.self::slot($key), withHidden: true)?->getChildSchema();
+        $schema = $this->getChildSchema()->getComponent('template-'.self::slot($key), withHidden: true)?->getChildSchema();
+
+        return $schema instanceof TemplateDraftSchema ? $schema : null;
     }
 
     private function storedDraft(string $key): ?array

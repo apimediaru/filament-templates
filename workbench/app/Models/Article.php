@@ -5,6 +5,7 @@ namespace Workbench\App\Models;
 use ApiMedia\Templates\TemplateOwner;
 use Illuminate\Database\Eloquent\Model;
 
+/** @property string $title */
 final class Article extends Model implements TemplateOwner
 {
     protected $fillable = ['title'];

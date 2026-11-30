@@ -6,6 +6,7 @@ use ApiMedia\Templates\TemplateEditor;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Workbench\App\Filament\LandingPageResource;
+use Workbench\App\Models\LandingPage;
 
 final class EditLandingPage extends EditRecord
 {
@@ -13,6 +14,7 @@ final class EditLandingPage extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
+        /** @var LandingPage $record */
         return TemplateEditor::save($record, $data);
     }
 }

@@ -119,6 +119,19 @@ final class OwnerStorageTest extends TestCase
     }
 
     #[Test]
+    public function the_indexed_article_relation_can_be_rolled_back_and_reapplied(): void
+    {
+        $migration = dirname(__DIR__).'/workbench/database/migrations/2026_11_30_000004_link_articles_to_landing_pages.php';
+        $options = ['--path' => $migration, '--realpath' => true];
+
+        $this->artisan('migrate:rollback', $options)->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('articles', 'landing_page_id'));
+
+        $this->artisan('migrate', $options)->assertSuccessful();
+        $this->assertTrue(Schema::hasIndex('articles', ['landing_page_id']));
+    }
+
+    #[Test]
     public function a_database_write_failure_rolls_back_the_owner_and_all_changed_data(): void
     {
         $storage = $this->app->make(TemplateStorage::class);

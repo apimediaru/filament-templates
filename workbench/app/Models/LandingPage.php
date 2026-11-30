@@ -10,6 +10,7 @@ final class LandingPage extends Model implements TemplateOwner
 {
     protected $fillable = ['title'];
 
+    /** @return HasMany<Article, $this> */
     public function articles(): HasMany
     {
         return $this->hasMany(Article::class);

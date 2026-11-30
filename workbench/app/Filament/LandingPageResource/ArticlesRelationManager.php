@@ -12,6 +12,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Workbench\App\Filament\ArticleResource;
 use Workbench\App\Models\Article;
+use Workbench\App\Models\LandingPage;
 
 final class ArticlesRelationManager extends RelationManager
 {
@@ -33,7 +34,12 @@ final class ArticlesRelationManager extends RelationManager
             ->columns([TextColumn::make('title')->label('Название статьи')])
             ->headerActions([
                 CreateAction::make()->createAnother(false)->using(
-                    fn (array $data): Article => TemplateEditor::save($this->getOwnerRecord()->articles()->make(), $data),
+                    function (array $data): Article {
+                        /** @var LandingPage $owner */
+                        $owner = $this->getOwnerRecord();
+
+                        return TemplateEditor::save($owner->articles()->make(), $data);
+                    },
                 ),
             ])
             ->recordActions([
