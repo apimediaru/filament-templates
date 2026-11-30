@@ -9,6 +9,7 @@ use ApiMedia\Templates\TemplateStorage;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase;
@@ -37,6 +38,23 @@ final class TemplateResponseTest extends TestCase
         if ($database !== ':memory:' && ! str_ends_with($database, '_test')) {
             throw new RuntimeException('Template response tests require a dedicated database ending in _test.');
         }
+    }
+
+    #[Test]
+    public function an_incomplete_saved_draft_cannot_be_published_by_direct_storage_calls(): void
+    {
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Original']), 'simple', ['hero' => []]);
+
+        try {
+            $storage->save($article->fill(['title' => 'Changed']), 'hero');
+            $this->fail('An incomplete draft became public.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('headline', $exception->errors());
+        }
+
+        $this->getJson('/api/articles/'.$article->getKey())->assertOk()
+            ->assertJsonPath('title', 'Original')->assertJsonPath('template', 'simple');
     }
 
     #[Test]

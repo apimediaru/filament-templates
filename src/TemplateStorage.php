@@ -56,7 +56,8 @@ final readonly class TemplateStorage
     {
         $available = $this->registry->forModel($owner::class);
         $keys = array_keys($changed);
-        if ($activeKey !== null && (! $owner->exists || $activeKey !== $owner->getRawOriginal(TemplateStorageSchema::ACTIVE_KEY))) {
+        $activating = $activeKey !== null && $activeKey !== $owner->getRawOriginal(TemplateStorageSchema::ACTIVE_KEY);
+        if ($activating) {
             $keys[] = $activeKey;
         }
 
@@ -64,6 +65,12 @@ final readonly class TemplateStorage
             if (! isset($available[$key])) {
                 throw new InvalidArgumentException("Template [{$key}] is unavailable for [".$owner::class.'].');
             }
+        }
+
+        // Partial drafts may be stored, but a new publication must produce its registered DTO.
+        if ($activeKey !== null && ($activating || array_key_exists($activeKey, $changed))) {
+            $payload = $changed[$activeKey] ?? $this->read($owner, $activeKey) ?? [];
+            $available[$activeKey]->dataClass::validateAndCreate($payload);
         }
 
         // Keep the caller's dirty attributes and identity intact if the transaction rolls back.

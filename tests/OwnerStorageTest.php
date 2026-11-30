@@ -175,7 +175,7 @@ final class OwnerStorageTest extends TestCase
     public function a_model_cannot_activate_a_template_outside_its_registered_set(): void
     {
         $storage = $this->app->make(TemplateStorage::class);
-        $landing = $storage->save(new LandingPage(['title' => 'Landing']), 'hero');
+        $landing = $storage->save(new LandingPage(['title' => 'Landing']), 'hero', ['hero' => ['headline' => 'Landing']]);
         $this->expectException(InvalidArgumentException::class);
         $storage->save($landing, 'simple');
     }
