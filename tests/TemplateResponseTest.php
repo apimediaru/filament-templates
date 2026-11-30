@@ -69,6 +69,42 @@ final class TemplateResponseTest extends TestCase
     }
 
     #[Test]
+    public function changing_owner_fields_revalidates_an_active_owner_derived_payload_without_a_json_write(): void
+    {
+        $definition = new TemplateDefinition(
+            'external',
+            'External',
+            'star',
+            'info',
+            HeroData::class,
+            static fn (): array => [],
+            resolvePayload: static fn (Article $owner): array => ['headline' => $owner->title],
+        );
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry([$definition], ['external']));
+        $storage = app(TemplateStorage::class);
+        $article = $storage->save(new Article(['title' => 'Original']), 'external');
+        $article = $storage->save($article->fill(['title' => 'Updated']), 'external');
+
+        try {
+            $storage->save($article->fill(['title' => '']), 'external');
+            $this->fail('An invalid owner-derived headline became public.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('headline', $exception->errors());
+        }
+
+        $this->assertNull($storage->read($article, 'external'));
+        $this->getJson('/api/articles/'.$article->getKey())->assertOk()
+            ->assertJsonPath('title', 'Updated')
+            ->assertJsonPath('data.headline', 'Updated');
+
+        $this->app->instance(TemplateRegistry::class, new TemplateRegistry([$definition]));
+        $saved = app(TemplateStorage::class)->save($article, 'external');
+
+        $this->assertSame('external', $saved->template);
+        $this->assertSame('', $saved->fresh()->title);
+    }
+
+    #[Test]
     public function an_incomplete_saved_draft_cannot_be_published_by_direct_storage_calls(): void
     {
         $storage = app(TemplateStorage::class);

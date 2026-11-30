@@ -5,6 +5,7 @@ namespace {{ namespace }}\Templates;
 use ApiMedia\Templates\TemplateDefinition;
 use {{ namespace }}\Data\{{ name }}Data;
 use Filament\Forms\Components\TextInput;
+use Filament\Support\Icons\Heroicon;
 
 final class {{ name }}Template
 {
@@ -13,7 +14,7 @@ final class {{ name }}Template
         return new TemplateDefinition(
             key: {{ key }},
             label: {{ label }},
-            icon: 'heroicon-o-document-text',
+            icon: Heroicon::OutlinedDocumentText,
             color: 'info',
             dataClass: {{ name }}Data::class,
             schema: static fn (): array => [TextInput::make('headline')->required()],

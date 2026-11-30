@@ -7,6 +7,7 @@ use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplateStorage;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Console\Command;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Artisan;
@@ -40,7 +41,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
             $simple = new TemplateDefinition(
                 key: 'simple',
                 label: 'Обычный текст',
-                icon: 'heroicon-o-document-text',
+                icon: Heroicon::OutlinedDocumentText,
                 color: 'info',
                 dataClass: SimpleData::class,
                 schema: static fn (): array => [RichEditor::make('body')->label('Текст')->live()->toolbarButtons([['bold', 'italic']])],
@@ -48,7 +49,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
             $hero = new TemplateDefinition(
                 key: 'hero',
                 label: 'Главный экран',
-                icon: 'heroicon-o-star',
+                icon: Heroicon::OutlinedStar,
                 color: 'success',
                 dataClass: HeroData::class,
                 schema: static fn (): array => [TextInput::make('headline')->label('Заголовок')->required()],
@@ -59,7 +60,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
                 $definitions[] = new TemplateDefinition(
                     key: 'gallery',
                     label: 'Галерея',
-                    icon: 'heroicon-o-photo',
+                    icon: Heroicon::OutlinedPhoto,
                     color: 'warning',
                     dataClass: GalleryData::class,
                     schema: static fn (): array => [TextInput::make('imageCount')->label('Число изображений')->integer()->required()],

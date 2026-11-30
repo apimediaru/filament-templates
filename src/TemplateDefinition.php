@@ -2,6 +2,7 @@
 
 namespace ApiMedia\Templates;
 
+use BackedEnum;
 use Closure;
 use Filament\Schemas\Components\Component;
 use Illuminate\Database\Eloquent\Model;
@@ -13,12 +14,12 @@ final readonly class TemplateDefinition
      * @param  class-string<Data>  $dataClass
      * @param  Closure(): list<Component>  $schema
      * @param  (Closure(Model&TemplateOwner, array<array-key, mixed>): array<array-key, mixed>)|null  $resolvePayload
-     * @param  (Closure(): list<Component>)|null  $activeSchema
+     * @param  (Closure(): list<Component>)|null  $activeSchema  Independently persisted Livewire or display components. Do not include relationship fields.
      */
     public function __construct(
         public string $key,
         public string $label,
-        public string $icon,
+        public string|BackedEnum $icon,
         public string $color,
         public string $dataClass,
         private Closure $schema,
@@ -38,12 +39,19 @@ final readonly class TemplateDefinition
         return $this->activeSchema === null ? [] : ($this->activeSchema)();
     }
 
+    public function hasPayloadResolver(): bool
+    {
+        return $this->resolvePayload !== null;
+    }
+
     /**
      * @param  array<array-key, mixed>  $stored
      * @return array<array-key, mixed>
      */
     public function payload(Model&TemplateOwner $owner, array $stored): array
     {
-        return $this->resolvePayload === null ? $stored : ($this->resolvePayload)($owner, $stored);
+        $payload = $this->resolvePayload === null ? $stored : ($this->resolvePayload)($owner, $stored);
+
+        return [...$payload, 'template' => $this->key];
     }
 }

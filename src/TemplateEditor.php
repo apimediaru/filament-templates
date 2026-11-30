@@ -245,6 +245,7 @@ final class TemplateEditor extends Group
 
     /**
      * Save a validated, dehydrated form together with its template drafts.
+     * Without editor state, keep the original template and save only the owner fields.
      *
      * @template TOwner of Model&TemplateOwner
      *
@@ -255,7 +256,8 @@ final class TemplateEditor extends Group
     public static function save(Model&TemplateOwner $owner, array $data): Model&TemplateOwner
     {
         $editor = Arr::pull($data, self::STATE);
-        $saved = app(TemplateStorage::class)->save($owner->fill($data), $editor['active'], $editor['drafts']);
+        $activeKey = $editor === null ? $owner->getRawOriginal(TemplateStorageSchema::ACTIVE_KEY) : $editor['active'];
+        $saved = app(TemplateStorage::class)->save($owner->fill($data), $activeKey, $editor['drafts'] ?? []);
 
         if (($component = Livewire::current()) && isset($editor['path'], $editor['baseline'])) {
             store($component)->push(self::BASELINES, $editor['baseline'], $editor['path']);

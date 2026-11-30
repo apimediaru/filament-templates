@@ -67,19 +67,23 @@ final readonly class TemplateStorage
             }
         }
 
-        // Partial drafts may be stored, but a new publication must produce its registered DTO.
-        if ($activeKey !== null && ($activating || array_key_exists($activeKey, $changed))) {
-            $payload = $changed[$activeKey] ?? $this->read($owner, $activeKey) ?? [];
-            $definition = $available[$activeKey];
-            $definition->dataClass::validateAndCreate($definition->payload($owner, $payload));
-        }
-
         // Keep the caller's dirty attributes and identity intact if the transaction rolls back.
         $record = clone $owner;
+        $record->setAttribute(TemplateStorageSchema::ACTIVE_KEY, $activeKey);
+
+        $definition = $activeKey === null ? null : ($available[$activeKey] ?? null);
+        if ($definition !== null && (
+            $activating
+            || array_key_exists($definition->key, $changed)
+            || ($owner->isDirty() && $definition->hasPayloadResolver())
+        )) {
+            $payload = $changed[$definition->key] ?? $this->read($record, $definition->key) ?? [];
+            $definition->dataClass::validateAndCreate($definition->payload($record, $payload));
+        }
+
         $connection = $record->getConnection();
 
-        return $connection->transaction(function () use ($connection, $record, $activeKey, $changed) {
-            $record->setAttribute(TemplateStorageSchema::ACTIVE_KEY, $activeKey);
+        return $connection->transaction(function () use ($connection, $record, $changed) {
             if (! $record->save()) {
                 throw new RuntimeException('The template owner could not be saved.');
             }
