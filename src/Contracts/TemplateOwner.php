@@ -1,6 +1,6 @@
 <?php
 
-namespace ApiMedia\Templates;
+namespace ApiMedia\Templates\Contracts;
 
 interface TemplateOwner
 {

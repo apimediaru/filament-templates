@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Filament\LandingPageResource;
 
-use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\Filament\TemplateEditor;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Workbench\App\Filament\LandingPageResource;

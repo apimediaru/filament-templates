@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Filament\ArticleResource;
 
-use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\Filament\TemplateEditor;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Workbench\App\Filament\ArticleResource;

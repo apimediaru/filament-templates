@@ -1,7 +1,9 @@
 <?php
 
-namespace ApiMedia\Templates;
+namespace ApiMedia\Templates\Storage;
 
+use ApiMedia\Templates\Contracts\TemplateOwner;
+use ApiMedia\Templates\TemplateRegistry;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;

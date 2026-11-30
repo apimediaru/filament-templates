@@ -2,9 +2,9 @@
 
 namespace ApiMedia\Templates\Tests;
 
+use ApiMedia\Templates\Storage\TemplateStorage;
 use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
-use ApiMedia\Templates\TemplateStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

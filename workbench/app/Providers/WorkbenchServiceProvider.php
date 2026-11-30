@@ -2,9 +2,9 @@
 
 namespace Workbench\App\Providers;
 
+use ApiMedia\Templates\Storage\TemplateStorage;
 use ApiMedia\Templates\TemplateDefinition;
 use ApiMedia\Templates\TemplateRegistry;
-use ApiMedia\Templates\TemplateStorage;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;

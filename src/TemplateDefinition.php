@@ -2,6 +2,7 @@
 
 namespace ApiMedia\Templates;
 
+use ApiMedia\Templates\Contracts\TemplateOwner;
 use BackedEnum;
 use Closure;
 use Filament\Schemas\Components\Component;

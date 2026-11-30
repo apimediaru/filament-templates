@@ -1,7 +1,12 @@
 <?php
 
-namespace ApiMedia\Templates;
+namespace ApiMedia\Templates\Filament;
 
+use ApiMedia\Templates\Contracts\TemplateOwner;
+use ApiMedia\Templates\Storage\TemplateStorage;
+use ApiMedia\Templates\Storage\TemplateStorageSchema;
+use ApiMedia\Templates\TemplateDefinition;
+use ApiMedia\Templates\TemplateRegistry;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Group;

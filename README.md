@@ -25,7 +25,7 @@
 
 ```php
 use ApiMedia\Templates\TemplateRegistry;
-use ApiMedia\Templates\TemplateStorage;
+use ApiMedia\Templates\Storage\TemplateStorage;
 use Workbench\App\Models\News;
 
 $available = app(TemplateRegistry::class)->forModel(News::class);
@@ -114,3 +114,17 @@ php artisan make:template-storage Page --existing-key --no-interaction
 Команда фиксирует таблицу владельца, его целочисленный первичный ключ, совместимый с `$table->id()`, и дочернюю таблицу в миграции. Если модель уже реализует `TemplateOwner`, команда использует её `templateStorageTable()`. В остальных случаях имя выводится из таблицы владельца и показывается в подсказке. Добавьте `TemplateOwner` к модели и верните показанное имя из `templateStorageTable()`, затем выполните `php artisan migrate`. Номер новой миграции ставит её после миграций, уже лежащих в `database/migrations`. Мастер распознаёт имена миграций вида `<timestamp>_create_<table>_table.php` и `<timestamp>_create_<table>.php` и отклоняет повторную генерацию.
 
 Режим `--existing-key` подходит, когда более ранняя миграция уже создаёт nullable-`template`. Откат удаляет эту колонку только в режиме, где мастер сам добавил её. Структуру дочерней таблицы задаёт `TemplateStorageSchema`. Для второго определения на той же модели достаточно регистрации, новую миграцию не запускают.
+
+## Обновление с 0.1 до 0.2
+
+Обновите зависимость до `^0.2` и импорты в приложении. Пути в таблице указаны относительно пространства имён `ApiMedia\Templates`.
+
+| Класс в 0.1 | Класс в 0.2 |
+|---|---|
+| `TemplateOwner` | `Contracts\TemplateOwner` |
+| `TemplateEditor` | `Filament\TemplateEditor` |
+| `TemplateStorage` | `Storage\TemplateStorage` |
+| `TemplateStorageSchema` | `Storage\TemplateStorageSchema` |
+| `TemplateResponseTransformer` | `TypeScript\TemplateResponseTransformer` |
+
+`TemplateRegistry` и `TemplateDefinition` по-прежнему находятся в корне. Старые миграции могут использовать прежнее имя `TemplateStorageSchema`. Формат данных и сигнатуры команд Artisan сохранены.

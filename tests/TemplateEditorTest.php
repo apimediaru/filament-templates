@@ -2,10 +2,10 @@
 
 namespace ApiMedia\Templates\Tests;
 
+use ApiMedia\Templates\Filament\TemplateEditor;
+use ApiMedia\Templates\Storage\TemplateStorage;
 use ApiMedia\Templates\TemplateDefinition;
-use ApiMedia\Templates\TemplateEditor;
 use ApiMedia\Templates\TemplateRegistry;
-use ApiMedia\Templates\TemplateStorage;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Checkbox;

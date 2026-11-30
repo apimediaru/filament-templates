@@ -2,11 +2,11 @@
 
 namespace ApiMedia\Templates\Tests;
 
-use ApiMedia\Templates\TemplateOwner;
 use ApiMedia\Templates\TemplateRegistry;
 use ApiMedia\Templates\TemplatesServiceProvider;
+use ApiMedia\Templates\Tests\Fixtures\LegacyArticle;
+use ApiMedia\Templates\Tests\Fixtures\News;
 use App\Templates\FeatureStoryTemplate;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -229,21 +229,4 @@ final class WizardTest extends TestCase
         DB::table('legacy_articles')->where('article_id', 1)->delete();
         $this->assertSame(0, DB::table('legacy_article_fields')->count());
     }
-}
-
-final class LegacyArticle extends Model implements TemplateOwner
-{
-    protected $table = 'legacy_articles';
-
-    protected $primaryKey = 'article_id';
-
-    public function templateStorageTable(): string
-    {
-        return 'legacy_article_fields';
-    }
-}
-
-final class News extends Model
-{
-    protected $table = 'news';
 }

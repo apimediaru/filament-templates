@@ -1,6 +1,6 @@
 <?php
 
-namespace ApiMedia\Templates;
+namespace ApiMedia\Templates\Filament;
 
 use Closure;
 use Filament\Forms\Components\Checkbox;

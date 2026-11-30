@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Data;
 
-use ApiMedia\Templates\TemplateResponseTransformer;
+use ApiMedia\Templates\TypeScript\TemplateResponseTransformer;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScriptTransformer;
 

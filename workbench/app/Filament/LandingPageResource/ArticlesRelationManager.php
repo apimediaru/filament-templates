@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Filament\LandingPageResource;
 
-use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\Filament\TemplateEditor;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;

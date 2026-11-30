@@ -2,8 +2,8 @@
 
 namespace Workbench\App\Filament;
 
+use ApiMedia\Templates\Storage\TemplateStorageSchema;
 use ApiMedia\Templates\TemplateRegistry;
-use ApiMedia\Templates\TemplateStorageSchema;
 use BackedEnum;
 use Filament\Tables\Columns\TextColumn;
 

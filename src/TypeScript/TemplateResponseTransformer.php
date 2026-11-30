@@ -1,7 +1,9 @@
 <?php
 
-namespace ApiMedia\Templates;
+namespace ApiMedia\Templates\TypeScript;
 
+use ApiMedia\Templates\TemplateDefinition;
+use ApiMedia\Templates\TemplateRegistry;
 use ReflectionClass;
 use ReflectionProperty;
 use Spatie\LaravelData\Support\TypeScriptTransformer\DataTypeScriptTransformer;

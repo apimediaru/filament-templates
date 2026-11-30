@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Filament;
 
-use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\Filament\TemplateEditor;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;

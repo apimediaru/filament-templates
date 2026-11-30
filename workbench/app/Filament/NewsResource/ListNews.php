@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Filament\NewsResource;
 
-use ApiMedia\Templates\TemplateEditor;
+use ApiMedia\Templates\Filament\TemplateEditor;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Workbench\App\Filament\NewsResource;

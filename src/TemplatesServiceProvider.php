@@ -4,21 +4,25 @@ namespace ApiMedia\Templates;
 
 use ApiMedia\Templates\Console\MakePageTemplate;
 use ApiMedia\Templates\Console\MakeTemplateStorage;
-use Illuminate\Support\ServiceProvider;
+use ApiMedia\Templates\Filament\TemplateEditor;
+use Spatie\LaravelPackageTools\Package;
+use Spatie\LaravelPackageTools\PackageServiceProvider;
 
-final class TemplatesServiceProvider extends ServiceProvider
+final class TemplatesServiceProvider extends PackageServiceProvider
 {
-    public function boot(): void
+    public function configurePackage(Package $package): void
     {
-        TemplateEditor::registerLivewireHooks();
-
-        if ($this->app->runningInConsole()) {
-            $this->commands([MakePageTemplate::class, MakeTemplateStorage::class]);
-        }
+        $package->name('filament-templates')
+            ->hasConsoleCommands(MakePageTemplate::class, MakeTemplateStorage::class);
     }
 
-    public function register(): void
+    public function packageRegistered(): void
     {
         $this->app->singletonIf(TemplateRegistry::class, static fn (): TemplateRegistry => new TemplateRegistry);
+    }
+
+    public function packageBooted(): void
+    {
+        TemplateEditor::registerLivewireHooks();
     }
 }

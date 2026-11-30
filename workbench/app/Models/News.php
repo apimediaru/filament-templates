@@ -2,7 +2,7 @@
 
 namespace Workbench\App\Models;
 
-use ApiMedia\Templates\TemplateOwner;
+use ApiMedia\Templates\Contracts\TemplateOwner;
 use Illuminate\Database\Eloquent\Model;
 
 /** @property string $title */

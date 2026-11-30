@@ -2,8 +2,8 @@
 
 namespace ApiMedia\Templates\Console;
 
-use ApiMedia\Templates\TemplateOwner;
-use ApiMedia\Templates\TemplateStorageSchema;
+use ApiMedia\Templates\Contracts\TemplateOwner;
+use ApiMedia\Templates\Storage\TemplateStorageSchema;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
 use Illuminate\Database\Eloquent\Model;
@@ -83,7 +83,7 @@ final class MakeTemplateStorage extends Command implements PromptsForMissingInpu
         }
 
         $this->info("Created {$path}.");
-        $this->line("Have {$class} implement TemplateOwner (ApiMedia\\Templates\\TemplateOwner) and return '{$table}' from templateStorageTable().");
+        $this->line("Have {$class} implement TemplateOwner (ApiMedia\\Templates\\Contracts\\TemplateOwner) and return '{$table}' from templateStorageTable().");
         $this->line('Run php artisan migrate.');
 
         return self::SUCCESS;
