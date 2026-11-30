@@ -6,10 +6,12 @@ use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Group;
+use Filament\Support\Enums\IconSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Livewire\Livewire;
 
+use function Filament\Support\generate_icon_html;
 use function Livewire\store;
 
 final class TemplateEditor extends Group
@@ -89,21 +91,30 @@ final class TemplateEditor extends Group
     {
         $registry = app(TemplateRegistry::class);
         $templates = $registry->forModel($this->getModel());
-        $options = array_map(static fn (TemplateDefinition $template): string => $template->label, $templates);
 
         $unavailable = null;
-        if (($original = $this->originalKey()) !== null && ! isset($options[$original])) {
+        if (($original = $this->originalKey()) !== null && ! isset($templates[$original])) {
             $unavailable = $original;
             $definition = $registry->all()[$original] ?? null;
-            $options[$original] = $definition->label ?? $original;
             if ($definition !== null) {
                 $templates[$original] = $definition;
             }
         }
 
+        $options = array_map(static function (TemplateDefinition $template): string {
+            $icon = generate_icon_html($template->icon, size: IconSize::Small);
+
+            return '<span style="display:inline-flex;align-items:center;gap:.5rem">'.$icon?->toHtml().e($template->label).'</span>';
+        }, $templates);
+        if ($unavailable !== null && ! isset($options[$unavailable])) {
+            $options[$unavailable] = e($unavailable);
+        }
+
         $fields = [
             Select::make('active')
                 ->label('Шаблон')
+                ->native(false)
+                ->allowHtml()
                 ->options($options)
                 ->placeholder('Без шаблона')
                 ->live()

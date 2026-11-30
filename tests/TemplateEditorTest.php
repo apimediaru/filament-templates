@@ -62,7 +62,7 @@ final class TemplateEditorTest extends TestCase
         $templates['simple'] = new TemplateDefinition(
             'simple',
             'Simple',
-            'star',
+            'heroicon-o-star',
             'info',
             $templates['simple']->dataClass,
             $templates['simple']->schema(...),
